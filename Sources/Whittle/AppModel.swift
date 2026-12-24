@@ -2,6 +2,7 @@ import AppKit
 import Photos
 import SwiftUI
 import Vision
+import WhittleCore
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -27,6 +28,18 @@ final class AppModel: ObservableObject {
     }
     @Published var isDeleting = false
     @Published var deleteError: String?
+
+    // View-local UI state kept in the model because this CLT-only toolchain
+    // cannot expand SwiftUI property-wrapper macros (@State, @FocusState).
+    @Published var showSettings = false
+    @Published var confirmScan = false
+    @Published var showReview = false
+    @Published var focusedIndex = 0
+    @Published var zoomed = false
+    @Published var gridFocused = false
+    @Published var apiKeyInput = ""
+    @Published var settingsError: String?
+    @Published var thumbnailImages: [String: NSImage] = [:]
 
     private var scanTask: Task<Void, Never>?
     private var scanToken = UUID()

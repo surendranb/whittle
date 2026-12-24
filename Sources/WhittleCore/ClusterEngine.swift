@@ -1,10 +1,14 @@
 import Foundation
 
-struct VisualGrouper {
-    private(set) var groups: [[String]] = []
-    let threshold: Double
+public struct VisualGrouper {
+    public private(set) var groups: [[String]] = []
+    public let threshold: Double
 
-    mutating func add(_ id: String, distanceTo: (String) -> Double?) {
+    public init(threshold: Double) {
+        self.threshold = threshold
+    }
+
+    public mutating func add(_ id: String, distanceTo: (String) -> Double?) {
         var closest: (index: Int, distance: Double)?
         for (index, group) in groups.enumerated() {
             guard let distance = distanceTo(group[0]), distance.isFinite,

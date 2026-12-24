@@ -27,40 +27,40 @@ enum RubricCriterion: String, CaseIterable {
     }
 }
 
-struct RubricScore: Decodable {
-    let score: Double
-    let confidence: Double
+public struct RubricScore: Decodable {
+    public let score: Double
+    public let confidence: Double
 }
 
-struct PhotoAssessment {
-    let scores: [String: RubricScore]
+public struct PhotoAssessment {
+    public let scores: [String: RubricScore]
 
-    var quality: Double {
+    public var quality: Double {
         RubricCriterion.allCases.reduce(0) { $0 + scores[$1.rawValue]!.score } / 8
     }
 
-    var confidence: Double {
+    public var confidence: Double {
         scores.values.map(\.confidence).min() ?? 0
     }
 
-    var summary: String {
+    public var summary: String {
         RubricCriterion.allCases.map {
             "\($0.title) \(String(format: "%.1f", scores[$0.rawValue]!.score))/2"
         }.joined(separator: " · ")
     }
 }
 
-struct DecisionVerdict {
-    let keepIndices: [Int]
-    let photos: [PhotoAssessment]
-    let redundancy: [String: Double]
-    let reviewReason: String?
+public struct DecisionVerdict {
+    public let keepIndices: [Int]
+    public let photos: [PhotoAssessment]
+    public let redundancy: [String: Double]
+    public let reviewReason: String?
 }
 
-enum DecisionError: LocalizedError {
+public enum DecisionError: LocalizedError {
     case invalidGroup, requestTooLarge, missingKey, invalidResponse, http(Int), blocked
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .invalidGroup:
             return "Suggestions support groups of 2–40 photos. Review this group manually."
@@ -82,11 +82,11 @@ enum DecisionError: LocalizedError {
     }
 }
 
-enum DecisionRubric {
+public enum DecisionRubric {
     static let model = "gemini-decision-2"
     static let version = "curation-v1"
-    static let imageDimension = 1600
-    static let maxPhotos = 40
+    public static let imageDimension = 1600
+    public static let maxPhotos = 40
 
     // These are conservative product defaults, not empirically calibrated accuracy guarantees.
     static let minimumConfidence = 0.75

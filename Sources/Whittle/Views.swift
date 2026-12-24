@@ -1,51 +1,31 @@
 import AppKit
 import Photos
 import SwiftUI
+import WhittleCore
 
 let whittleAmber = Color(red: 1, green: 0.75, blue: 0.20)
 
+// MARK: - Main Content
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
-    @State private var showSettings = false
 
     var body: some View {
-        Group {
-            switch model.authStatus {
-            case .authorized, .limited:
-                MainView()
-            case .notDetermined:
-                VStack(spacing: 16) {
-                    Image(systemName: "photo.stack").font(.system(size: 48))
-                    Text("Keep the best shot.").font(.title.bold())
-                    Text("Find similar photos in Apple Photos. You decide what to keep and what to delete.")
-                    Button("Grant Photos Access…") { Task { await model.requestAccess() } }
-                        .keyboardShortcut(.defaultAction)
-                }
-                .padding(40)
-            default:
-                VStack(spacing: 16) {
-                    Text("Photos access is denied").font(.title2.bold())
-                    Text("Enable Whittle in System Settings → Privacy & Security → Photos.")
-                    Button("Open System Settings") {
-                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")!)
-                    }
-                }
-                .padding(40)
-            }
+        NavigationView {
+            MainView()
         }
         .frame(minWidth: 1000, minHeight: 640)
         .toolbar {
             ToolbarItem {
-                Button("AI settings", systemImage: "key") { showSettings = true }
+                Button("AI settings", systemImage: "key") {
+                    model.showSettings = true
+                }
             }
         }
-        .sheet(isPresented: $showSettings) { AISettingsView() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            model.authStatus = PhotoLibraryService.currentAuthorization()
-        }
+        .sheet(isPresented: $model.showSettings) { AISettingsView() }
     }
 }
 
+// MARK: - Main Interface
 struct MainView: View {
     @EnvironmentObject var model: AppModel
 
@@ -57,12 +37,14 @@ struct MainView: View {
                 ClusterDetailView(cluster: cluster).id(cluster.items.map(\.id))
             } else {
                 ContentUnavailableView(
-                    "Review similar photos", systemImage: "photo.on.rectangle.angled",
+                    "Review similar photos",
+                    systemImage: "photo.on.rectangle.angled",
                     description: Text("Scan a date range, then select a group. Manual review needs no API key."))
             }
         }
         .alert("Couldn't delete photos", isPresented: Binding(
-            get: { model.deleteError != nil }, set: { if !$0 { model.deleteError = nil } }
+            get: { model.deleteError != nil },
+            set: { if !$0 { model.deleteError = nil } }
         )) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -71,10 +53,9 @@ struct MainView: View {
     }
 }
 
+// MARK: - Sidebar
 struct SidebarView: View {
     @EnvironmentObject var model: AppModel
-    @State private var confirmScan = false
-    @State private var showReview = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -91,7 +72,7 @@ struct SidebarView: View {
                 } else {
                     Button("Scan", systemImage: "magnifyingglass") {
                         if model.decisions.values.contains(where: { $0 != .undecided }) {
-                            confirmScan = true
+                            model.confirmScan = true
                         } else {
                             model.startScan()
                         }
@@ -124,10 +105,10 @@ struct SidebarView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 if !model.discardedIDs.isEmpty {
                     Button("Review \(model.discardedIDs.count) discards…", systemImage: "trash") {
-                        showReview = true
+                        model.showReview = true
                     }
                     .disabled(model.isDeleting || model.isScanning)
-                    .popover(isPresented: $showReview) { StagedReviewView() }
+                    .popover(isPresented: $model.showReview) { StagedReviewView() }
                 }
                 Text("Scanning stays on this Mac. Suggest sends photo copies to Google.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -135,7 +116,7 @@ struct SidebarView: View {
             }
             .padding(12)
         }
-        .confirmationDialog("Start a new scan?", isPresented: $confirmScan) {
+        .confirmationDialog("Start a new scan?", isPresented: $model.confirmScan) {
             Button("Clear review decisions and scan", role: .destructive) { model.startScan() }
         } message: {
             Text("This clears the current review decisions and suggestions. It does not delete any photos.")
@@ -188,12 +169,10 @@ struct ClusterRow: View {
     }
 }
 
+// MARK: - Cluster Detail (state lives in AppModel; no @State/@FocusState macros)
 struct ClusterDetailView: View {
     @EnvironmentObject var model: AppModel
     let cluster: PhotoCluster
-    @State private var focusedIndex = 0
-    @State private var zoomed = false
-    @FocusState private var gridFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -206,66 +185,70 @@ struct ClusterDetailView: View {
                             item: item, index: index,
                             assessment: model.verdicts[cluster.id]?.photos[index],
                             isSuggested: model.verdicts[cluster.id]?.keepIndices.contains(index) == true,
-                            isFocused: gridFocused && focusedIndex == index
+                            isFocused: model.focusedIndex == index
                         ) {
-                            focusedIndex = index
-                            zoomed = true
+                            model.focusedIndex = index
+                            model.zoomed = true
                         }
                         .frame(height: 300)
-                        .onTapGesture { focusedIndex = index; gridFocused = true }
+                        .onTapGesture { model.focusedIndex = index }
                     }
                 }
                 .padding(12)
             }
-            .focusable()
-            .focusEffectDisabled()
-            .focused($gridFocused)
-            .onAppear { gridFocused = true }
-            .onKeyPress { press in handleKey(press) }
+            .onKeyPress { press in handleKey(press, model: model, cluster: cluster) }
             Divider()
             Text("← → move · Space zoom · A accept · Return keep · Delete discard")
                 .font(.caption).foregroundStyle(.secondary).padding(8)
         }
         .navigationTitle("\(cluster.items.count) photos · \(cluster.dateLabel)")
         .overlay {
-            if zoomed {
+            if model.zoomed {
                 ZStack(alignment: .topLeading) {
                     Color.black.opacity(0.95).ignoresSafeArea()
-                    AssetThumbnail(assetID: cluster.items[focusedIndex].id, maxDimension: 1600, fit: true)
+                    let zoomIndex = min(max(model.focusedIndex, 0), cluster.items.count - 1)
+                    AssetThumbnail(assetID: cluster.items[zoomIndex].id, maxDimension: 1600, fit: true)
                         .padding(24)
-                    Button("Close zoom (Space / Esc)", systemImage: "xmark") { zoomed = false }
+                    Button("Close zoom (Space / Esc)", systemImage: "xmark") { model.zoomed = false }
                         .padding()
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { zoomed = false }
-                .accessibilityLabel("Zoomed photo \(focusedIndex + 1)")
+                .onTapGesture { model.zoomed = false }
+                .accessibilityLabel("Zoomed photo \(model.focusedIndex + 1)")
             }
         }
     }
+}
 
-    private func handleKey(_ press: KeyPress) -> KeyPress.Result {
-        guard !model.isDeleting else { return .ignored }
-        switch press.key {
-        case .leftArrow: focusedIndex = (focusedIndex - 1 + cluster.items.count) % cluster.items.count
-        case .rightArrow: focusedIndex = (focusedIndex + 1) % cluster.items.count
-        case .space: zoomed.toggle()
-        case .escape: zoomed = false
-        case .return: toggle(.keep)
-        default:
-            switch press.characters.lowercased() {
-            case "a": model.acceptSuggestion(cluster: cluster)
-            case "k": toggle(.keep)
-            case "d", "\u{7F}", "\u{08}": toggle(.discard)
-            default: return .ignored
-            }
+@MainActor
+func handleKey(_ press: KeyPress, model: AppModel, cluster: PhotoCluster) -> KeyPress.Result {
+    guard !model.isDeleting else { return .ignored }
+    switch press.key {
+    case .leftArrow:
+        model.focusedIndex = (model.focusedIndex - 1 + cluster.items.count) % cluster.items.count
+    case .rightArrow:
+        model.focusedIndex = (model.focusedIndex + 1) % cluster.items.count
+    case .space:
+        model.zoomed.toggle()
+    case .escape:
+        model.zoomed = false
+    case .return:
+        toggleDecision(.keep, model: model, cluster: cluster)
+    default:
+        switch press.characters.lowercased() {
+        case "a": model.acceptSuggestion(cluster: cluster)
+        case "k": toggleDecision(.keep, model: model, cluster: cluster)
+        case "d", "\u{7F}", "\u{08}": toggleDecision(.discard, model: model, cluster: cluster)
+        default: return .ignored
         }
-        return .handled
     }
+    return .handled
+}
 
-    private func toggle(_ decision: Decision) {
-        let id = cluster.items[focusedIndex].id
-        model.setDecision(model.decisions[id] == decision ? .undecided : decision, for: id)
-    }
+@MainActor
+private func toggleDecision(_ decision: Decision, model: AppModel, cluster: PhotoCluster) {
+    let id = cluster.items[model.focusedIndex].id
+    model.setDecision(model.decisions[id] == decision ? .undecided : decision, for: id)
 }
 
 struct JudgePanel: View {
@@ -438,9 +421,6 @@ struct StagedReviewView: View {
 
 struct AISettingsView: View {
     @EnvironmentObject var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var key = ""
-    @State private var error: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -452,53 +432,55 @@ struct AISettingsView: View {
             Link("Google API terms", destination: URL(string: "https://ai.google.dev/gemini-api/terms")!)
             Divider()
             Text(model.hasAPIKey ? "An API key is stored in Keychain." : "Add a Google AI Studio API key.")
-            SecureField(model.hasAPIKey ? "Paste a replacement key…" : "Paste API key…", text: $key)
+            SecureField(model.hasAPIKey ? "Paste a replacement key…" : "Paste API key…", text: $model.apiKeyInput)
                 .textFieldStyle(.roundedBorder)
             HStack {
                 Button("Save key") {
-                    do { try model.saveAPIKey(key); key = ""; error = nil }
-                    catch { self.error = error.localizedDescription }
+                    do { try model.saveAPIKey(model.apiKeyInput); model.apiKeyInput = ""; model.settingsError = nil }
+                    catch { model.settingsError = error.localizedDescription }
                 }
-                .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(model.apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if model.hasAPIKey {
                     Button("Remove key", role: .destructive) {
-                        do { try model.removeAPIKey(); error = nil }
-                        catch { self.error = error.localizedDescription }
+                        do { try model.removeAPIKey(); model.settingsError = nil }
+                        catch { model.settingsError = error.localizedDescription }
                     }
                 }
                 Spacer()
                 Link("Get an API key", destination: URL(string: "https://aistudio.google.com/api-keys")!)
             }
             Toggle("Allow sending photo copies to Google when I click Suggest", isOn: $model.cloudAllowed)
-            if let error { Text(error).foregroundStyle(.red).font(.callout) }
+            if let error = model.settingsError { Text(error).foregroundStyle(.red).font(.callout) }
             Text("Scanning and manual review need no key. No app telemetry. The model never marks or deletes photos by itself.")
                 .font(.caption).foregroundStyle(.secondary)
-            HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
+            HStack { Spacer(); Button("Done") { }.keyboardShortcut(.defaultAction) }
         }
         .padding(24).frame(width: 500)
         .textSelection(.enabled)
     }
 }
 
+// MARK: - Thumbnail (loads via AppModel; no local @State macro)
 struct AssetThumbnail: View {
+    @EnvironmentObject var model: AppModel
     let assetID: String
     let maxDimension: CGFloat
     var fit = false
-    @State private var image: NSImage?
 
     var body: some View {
         Group {
-            if let image {
+            if let image = model.thumbnailImages[assetID] {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: fit ? .fit : .fill)
             } else {
                 ZStack { Rectangle().fill(.quaternary); ProgressView().controlSize(.small) }
             }
         }
         .task(id: assetID) {
+            guard model.thumbnailImages[assetID] == nil else { return }
             guard let asset = PhotoLibraryService.fetchAssets(withIdentifiers: [assetID]).first else { return }
             let loaded = await PhotoLibraryService.loadImage(for: asset, maxDimension: maxDimension * 2)
             guard !Task.isCancelled else { return }
-            image = loaded
+            model.thumbnailImages[assetID] = loaded
         }
     }
 }

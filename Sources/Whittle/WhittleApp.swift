@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct WhittleApp: App {
-    @StateObject private var model = AppModel()
+    let model = AppModel()
 
     var body: some Scene {
         WindowGroup {

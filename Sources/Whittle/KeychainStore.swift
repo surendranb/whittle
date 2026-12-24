@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import WhittleCore
 
 enum KeychainStore {
     private static let service = "com.surendran.whittle"

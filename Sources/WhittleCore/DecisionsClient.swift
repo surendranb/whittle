@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-enum DecisionsClient {
+public enum DecisionsClient {
     static let endpoint = URL(string: "https://generativelanguage.googleapis.com/v1beta/decisions")!
 
     private static let session: URLSession = {
@@ -13,7 +13,7 @@ enum DecisionsClient {
         return URLSession(configuration: configuration)
     }()
 
-    static func judge(
+    public static func judge(
         jpegs: [Data], apiKey: String, session: URLSession? = nil
     ) async throws -> DecisionVerdict {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
