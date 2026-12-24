@@ -20,6 +20,7 @@ final class AppModel: ObservableObject {
     @Published var verdicts: [String: DecisionVerdict] = [:]
     @Published var judgeStates: [String: JudgeState] = [:]
     @Published var hasAPIKey = KeychainStore.exists
+    @Published var keySuffix: String?
     @Published var cloudAllowed = UserDefaults.standard.bool(forKey: "decisions.cloudAllowed") {
         didSet {
             UserDefaults.standard.set(cloudAllowed, forKey: "decisions.cloudAllowed")
@@ -88,13 +89,27 @@ final class AppModel: ObservableObject {
     func saveAPIKey(_ key: String) throws {
         try KeychainStore.save(key)
         cancelJudge()
-        hasAPIKey = KeychainStore.exists
+        refreshKeyState()
     }
 
     func removeAPIKey() throws {
         cancelJudge()
         try KeychainStore.delete()
+        refreshKeyState()
+    }
+
+    init() {
+        refreshKeyState()
+    }
+
+    /// Reflects real Keychain state, including a last-4 hint for the settings UI.
+    func refreshKeyState() {
         hasAPIKey = KeychainStore.exists
+        guard let key = (try? KeychainStore.load()) ?? nil, key.count >= 4 else {
+            keySuffix = nil
+            return
+        }
+        keySuffix = String(key.suffix(4))
     }
 
     func startScan() {

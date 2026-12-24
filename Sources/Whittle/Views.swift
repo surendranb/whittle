@@ -14,9 +14,10 @@ struct ContentView: View {
         .frame(minWidth: 1000, minHeight: 640)
         .toolbar {
             ToolbarItem {
-                Button("AI settings", systemImage: "key") {
+                Button("AI settings", systemImage: model.hasAPIKey ? "key.fill" : "key") {
                     model.showSettings = true
                 }
+                .help(model.hasAPIKey ? "AI settings — API key saved" : "AI settings — no API key")
             }
         }
         .sheet(isPresented: $model.showSettings) { AISettingsView() }
@@ -340,10 +341,17 @@ struct JudgePanel: View {
     @ViewBuilder private var status: some View {
         switch model.judgeStates[cluster.id] ?? .idle {
         case .idle:
-            Text(model.canSuggest ? "Choose manually, or ask for a technical comparison." :
-                 model.isScanning ? "Finish or stop scanning before requesting a suggestion." :
-                 "Manual review is ready. Enable cloud suggestions in AI settings.")
-                .foregroundStyle(.secondary)
+            if model.canSuggest {
+                Text("Choose manually, or ask for a technical comparison.").foregroundStyle(.secondary)
+            } else if model.isScanning {
+                Text("Finish or stop scanning before requesting a suggestion.").foregroundStyle(.secondary)
+            } else if !model.hasAPIKey {
+                Label("No API key — click the key icon above to add one for AI suggestions.", systemImage: "key.slash")
+                    .foregroundStyle(.secondary)
+            } else {
+                Label("Cloud suggestions are off — turn them on in AI settings.", systemImage: "sparkles")
+                    .foregroundStyle(.secondary)
+            }
         case .loading(let stage, _):
             Text(stage)
         case .failed(let message):
@@ -482,7 +490,18 @@ struct AISettingsView: View {
                 .font(.callout).foregroundStyle(.secondary)
             Link("Google API terms", destination: URL(string: "https://ai.google.dev/gemini-api/terms")!)
             Divider()
-            Text(model.hasAPIKey ? "An API key is stored in Keychain." : "Add a Google AI Studio API key.")
+            HStack(spacing: 6) {
+                if model.hasAPIKey {
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
+                    Text("API key saved").fontWeight(.medium)
+                    if let suffix = model.keySuffix {
+                        Text("· ends in \(suffix)").foregroundStyle(.secondary)
+                    }
+                } else {
+                    Image(systemName: "xmark.circle").foregroundStyle(.secondary)
+                    Text("No API key saved").foregroundStyle(.secondary)
+                }
+            }
             SecureField(model.hasAPIKey ? "Paste a replacement key…" : "Paste API key…", text: $model.apiKeyInput)
                 .textFieldStyle(.roundedBorder)
             HStack {
