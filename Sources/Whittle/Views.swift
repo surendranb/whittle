@@ -12,14 +12,6 @@ struct ContentView: View {
     var body: some View {
         MainView()
         .frame(minWidth: 1000, minHeight: 640)
-        .toolbar {
-            ToolbarItem {
-                Button("AI settings", systemImage: model.hasAPIKey ? "key.fill" : "key") {
-                    model.showSettings = true
-                }
-                .help(model.hasAPIKey ? "AI settings — API key saved" : "AI settings — no API key")
-            }
-        }
         .sheet(isPresented: $model.showSettings) { AISettingsView() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // The user may grant or revoke Photos access in System Settings while we run.
@@ -92,6 +84,15 @@ struct MainView: View {
                     "Review similar photos",
                     systemImage: "photo.on.rectangle.angled",
                     description: Text("Scan a date range, then select a group. Manual review needs no API key."))
+            }
+        }
+        .navigationTitle("Whittle")
+        .toolbar {
+            ToolbarItem {
+                Button("AI settings", systemImage: model.hasAPIKey ? "key.fill" : "key") {
+                    model.showSettings = true
+                }
+                .help(model.hasAPIKey ? "AI settings — API key saved" : "AI settings — no API key")
             }
         }
         .alert("Couldn't delete photos", isPresented: Binding(
