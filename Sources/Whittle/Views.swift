@@ -3,7 +3,36 @@ import Photos
 import SwiftUI
 import WhittleCore
 
-let whittleAmber = Color(red: 1, green: 0.75, blue: 0.20)
+// MARK: - Layout tokens (consistent spacing across all views)
+enum Layout {
+    // Base grid: multiples of 8 for clean vertical rhythm
+    static let xs: CGFloat = 4
+    static let s: CGFloat = 8
+    static let m: CGFloat = 16
+    static let l: CGFloat = 24
+    static let xl: CGFloat = 32
+    static let xxl: CGFloat = 40
+
+    // Sidebar column widths
+    static let sidebarWidth: CGFloat = 260
+    static let sidebarActionBarHeight: CGFloat = 56
+    static let judgeStripHeight: CGFloat = 72
+
+    // Photo card dimensions
+    static let cardAspectRatio: CGFloat = 3 / 4
+    static let cardMinWidth: CGFloat = 240
+    static let cardMaxWidth: CGFloat = 400
+
+    // Amber accent (muted, <80% saturation per taste-design rules)
+    static let accent = Color(red: 1, green: 0.75, blue: 0.20)
+    static let accentDim = Color(red: 1, green: 0.75, blue: 0.20).opacity(0.15)
+
+    // Semantic colors
+    static let background = Color(.windowBackgroundColor)
+    static let sidebarBackground = Color(.controlBackgroundColor)
+    static let secondaryFill = Color(.secondaryLabelColor).opacity(0.12)
+    static let tertiaryFill = Color(.tertiaryLabelColor).opacity(0.08)
+}
 
 // MARK: - Main Content
 struct ContentView: View {
@@ -25,13 +54,13 @@ struct WelcomeView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: Layout.s) {
             Image(systemName: "photo.stack")
                 .font(.system(size: 56))
                 .foregroundStyle(.tint)
             Text("Find your best shots")
                 .font(.title.bold())
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Layout.xs) {
                 Label("Whittle groups visually similar photos from your library.", systemImage: "rectangle.stack")
                 Label("Ask Gemini Decision 2 to score a group and suggest keepers — optional, uses your own API key.", systemImage: "sparkles")
                 Label("Nothing is ever deleted without your explicit confirmation.", systemImage: "hand.raised")
@@ -46,7 +75,7 @@ struct WelcomeView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .padding(40)
+        .padding(Layout.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -156,8 +185,7 @@ struct SidebarView: View {
             }
             // macOS 27's glass title bar is ~52pt tall and does not auto-inset
             // plain VStacks in a NavigationSplitView sidebar; pad clear of it.
-            .padding(.init(top: 44, leading: 12, bottom: 8, trailing: 12))
-            // end action bar
+            .padding(.init(top: 56, leading: 8, bottom: 4, trailing: 8))
 
             List(selection: $model.selectedClusterID) {
                 if model.scanRange == .custom {
@@ -200,7 +228,7 @@ struct SidebarView: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(12)
+            .padding(Layout.m)
         }
         .confirmationDialog("Start a new scan?", isPresented: $model.confirmScan) {
             Button("Clear review decisions and scan", role: .destructive) { model.startScan() }
@@ -230,12 +258,12 @@ struct ClusterRow: View {
     let cluster: PhotoCluster
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Layout.s) {
             AssetThumbnail(assetID: cluster.items[0].id, maxDimension: 48)
                 .frame(width: 48, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .contentShape(RoundedRectangle(cornerRadius: 6))
-            VStack(alignment: .leading) {
+                .clipShape(RoundedRectangle(cornerRadius: Layout.xs))
+                .contentShape(RoundedRectangle(cornerRadius: Layout.xs))
+            VStack(alignment: .leading, spacing: Layout.xs) {
                 Text("\(cluster.items.count) photos").font(.headline)
                 Text(cluster.dateLabel).font(.caption).foregroundStyle(.secondary)
             }
@@ -251,7 +279,7 @@ struct ClusterRow: View {
                     .accessibilityLabel(verdict.reviewReason != nil ? "Manual choice needed" : "Keeper set ready")
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, Layout.xs)
     }
 }
 
@@ -280,12 +308,12 @@ struct ClusterDetailView: View {
                         .onTapGesture { model.focusedIndex = index }
                     }
                 }
-                .padding(12)
+                .padding(Layout.m)
             }
             .onKeyPress { press in handleKey(press, model: model, cluster: cluster) }
             Divider()
             Text("← → move · Space zoom · A accept · Return keep · Delete discard")
-                .font(.caption).foregroundStyle(.secondary).padding(8)
+                .font(.caption).foregroundStyle(.secondary).padding(Layout.s)
         }
         .navigationTitle("\(cluster.items.count) photos · \(cluster.dateLabel)")
         .overlay {
@@ -294,7 +322,7 @@ struct ClusterDetailView: View {
                     Color.black.opacity(0.95).ignoresSafeArea()
                     let zoomIndex = min(max(model.focusedIndex, 0), cluster.items.count - 1)
                     AssetThumbnail(assetID: cluster.items[zoomIndex].id, maxDimension: 1600, fit: true)
-                        .padding(24)
+                        .padding(Layout.l)
                     Button("Close zoom (Space / Esc)", systemImage: "xmark") { model.zoomed = false }
                         .padding()
                 }
@@ -363,13 +391,13 @@ struct JudgePanel: View {
                 .help("Send this group's photo copies to Google for rubric scoring")
                 if let verdict = model.verdicts[cluster.id], verdict.reviewReason == nil {
                     Button("Accept set", systemImage: "checkmark") { model.acceptSuggestion(cluster: cluster) }
-                        .buttonStyle(.borderedProminent).tint(whittleAmber)
+                        .buttonStyle(.borderedProminent).tint(Layout.accent)
                         .disabled(model.isDeleting)
                         .help("Keep the suggestion and mark the rest as discards. Nothing is deleted yet.")
                 }
             }
         }
-        .padding(12)
+        .padding(Layout.m)
     }
 
     @ViewBuilder private var status: some View {
@@ -431,7 +459,7 @@ struct PhotoCard: View {
                 Button(action: zoom) { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                     .buttonStyle(.plain).accessibilityLabel("Zoom photo \(index + 1)")
             }
-            .foregroundStyle(.white).padding(10).background(.black.opacity(0.65))
+            .foregroundStyle(.white).padding(Layout.s).background(.black.opacity(0.65))
         }
         .overlay(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 8) {
@@ -456,13 +484,13 @@ struct PhotoCard: View {
                 .buttonStyle(.borderedProminent).controlSize(.small)
                 .disabled(model.isDeleting)
             }
-            .foregroundStyle(.white).padding(10).background(.black.opacity(0.75))
+            .foregroundStyle(.white).padding(Layout.s).background(.black.opacity(0.75))
         }
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .contentShape(RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(isFocused ? Color.accentColor : isSuggested ? whittleAmber : .clear, lineWidth: 3)
+                .strokeBorder(isFocused ? Color.accentColor : isSuggested ? Layout.accent : .clear, lineWidth: 3)
         }
     }
 
@@ -506,7 +534,7 @@ struct StagedReviewView: View {
                 .disabled(staged.isEmpty || model.isScanning)
             }
         }
-        .padding(16).frame(width: 400)
+        .padding(Layout.m).frame(width: 400)
         .disabled(model.isDeleting)
         .interactiveDismissDisabled(model.isDeleting)
     }
@@ -559,7 +587,7 @@ struct AISettingsView: View {
                 .font(.caption).foregroundStyle(.secondary)
             HStack { Spacer(); Button("Done") { model.showSettings = false }.keyboardShortcut(.defaultAction) }
         }
-        .padding(24).frame(width: 500)
+        .padding(Layout.l).frame(width: 500)
         .textSelection(.enabled)
     }
 }
