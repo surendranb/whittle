@@ -112,16 +112,35 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
-                Picker("Range", selection: $model.scanRange) {
-                    ForEach(ScanRange.allCases) { Text($0.rawValue).tag($0) }
-                }
+            // MARK: Action bar — Range + Scan bar (Layout 3)
+            HStack(spacing: 6) {
                 if model.scanRange == .custom {
-                    DatePicker("From", selection: $model.customStart, in: ...model.customEnd, displayedComponents: .date)
-                    DatePicker("To", selection: $model.customEnd, in: model.customStart...Date(), displayedComponents: .date)
+                    Picker("From", selection: $model.customStart) {
+                        ForEach(ScanRange.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .labelsHidden()
+                    Text("From")
+                    Picker("To", selection: $model.customEnd) {
+                        ForEach(ScanRange.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .labelsHidden()
+                    Text("To")
+                } else {
+                    Picker("Range", selection: $model.scanRange) {
+                        ForEach(ScanRange.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .labelsHidden()
                 }
                 if model.isScanning {
-                    Button("Stop scan") { model.cancelScan() }.frame(maxWidth: .infinity)
+                    Button("Stop scan", systemImage: "stop.fill") { model.cancelScan() }
+                        .disabled(model.isDeleting)
+                        .help("Stop scanning")
                 } else {
                     Button("Scan", systemImage: "magnifyingglass") {
                         if model.decisions.values.contains(where: { $0 != .undecided }) {
@@ -131,30 +150,42 @@ struct SidebarView: View {
                         }
                     }
                     .keyboardShortcut("r")
-                    .frame(maxWidth: .infinity)
                     .disabled(model.isDeleting || model.needsPhotoPermission || model.isPhotoPermissionDenied)
+                    .help("Scan the selected range for similar shots")
                 }
-                scanStatus.font(.caption).foregroundStyle(.secondary)
             }
             // macOS 27's glass title bar is ~52pt tall and does not auto-inset
             // plain VStacks in a NavigationSplitView sidebar; pad clear of it.
-            .padding(.init(top: 56, leading: 12, bottom: 12, trailing: 12))
+            .padding(.init(top: 44, leading: 12, bottom: 8, trailing: 12))
+            // end action bar
+
+            List(selection: $model.selectedClusterID) {
+                if model.scanRange == .custom {
+                    Section("Custom range") {
+                        DatePicker("From", selection: $model.customStart, in: ...model.customEnd, displayedComponents: .date)
+                        DatePicker("To", selection: $model.customEnd, in: model.customStart...Date(), displayedComponents: .date)
+                    }
+                }
+                if model.isScanning {
+                    Section {
+                        scanStatus.font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Section {
+                    if model.clusters.isEmpty {
+                        Text(model.isScanning ? "Finding similar shots…" : "Choose a range and scan.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(model.clusters) { cluster in
+                            ClusterRow(cluster: cluster).tag(cluster.id)
+                        }
+                    }
+                }
+            }
+            .listStyle(.sidebar)
             .disabled(model.isDeleting)
             Divider()
-            if model.clusters.isEmpty {
-                Spacer()
-                Text(model.isScanning ? "Finding similar shots…" : "Choose a range and scan.")
-                    .foregroundStyle(.secondary)
-                    .padding()
-                Spacer()
-            } else {
-                List(model.clusters, selection: $model.selectedClusterID) { cluster in
-                    ClusterRow(cluster: cluster).tag(cluster.id)
-                }
-                .listStyle(.sidebar)
-                .disabled(model.isDeleting)
-            }
-            Divider()
+
             VStack(alignment: .leading, spacing: 10) {
                 Text("\(model.reviewedCount) of \(model.clusters.count) groups reviewed")
                     .font(.caption).foregroundStyle(.secondary)
