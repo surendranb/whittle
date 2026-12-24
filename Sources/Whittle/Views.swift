@@ -10,9 +10,7 @@ struct ContentView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        NavigationView {
-            MainView()
-        }
+        MainView()
         .frame(minWidth: 1000, minHeight: 640)
         .toolbar {
             ToolbarItem {
