@@ -136,7 +136,9 @@ struct SidebarView: View {
                 }
                 scanStatus.font(.caption).foregroundStyle(.secondary)
             }
-            .padding(12)
+            // macOS 27's glass title bar is ~52pt tall and does not auto-inset
+            // plain VStacks in a NavigationSplitView sidebar; pad clear of it.
+            .padding(.init(top: 56, leading: 12, bottom: 12, trailing: 12))
             .disabled(model.isDeleting)
             Divider()
             if model.clusters.isEmpty {
