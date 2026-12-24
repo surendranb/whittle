@@ -22,6 +22,55 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $model.showSettings) { AISettingsView() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            // The user may grant or revoke Photos access in System Settings while we run.
+            model.refreshAuthStatus()
+        }
+    }
+}
+
+// MARK: - Onboarding (permission states; no @State macros)
+struct WelcomeView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        VStack(spacing: 22) {
+            Image(systemName: "photo.stack")
+                .font(.system(size: 56))
+                .foregroundStyle(.tint)
+            Text("Find your best shots")
+                .font(.title.bold())
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Whittle groups visually similar photos from your library.", systemImage: "rectangle.stack")
+                Label("Ask Gemini Decision 2 to score a group and suggest keepers — optional, uses your own API key.", systemImage: "sparkles")
+                Label("Nothing is ever deleted without your explicit confirmation.", systemImage: "hand.raised")
+            }
+            .foregroundStyle(.secondary)
+            Button("Grant Photos Access", systemImage: "lock.open") {
+                Task { await model.requestAccess() }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            Text("Used only on this Mac. You can change this in System Settings › Privacy & Security › Photos.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct PermissionDeniedView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Photos access is off", systemImage: "lock.fill")
+        } description: {
+            Text("Whittle needs access to your photo library to find similar shots. Enable it for Whittle in System Settings › Privacy & Security › Photos, then come back here.")
+        } actions: {
+            Button("Open Privacy Settings") { model.openPrivacySettings() }
+        }
     }
 }
 
@@ -33,7 +82,11 @@ struct MainView: View {
         NavigationSplitView {
             SidebarView().navigationSplitViewColumnWidth(min: 250, ideal: 280)
         } detail: {
-            if let cluster = model.selectedCluster {
+            if model.needsPhotoPermission {
+                WelcomeView()
+            } else if model.isPhotoPermissionDenied {
+                PermissionDeniedView()
+            } else if let cluster = model.selectedCluster {
                 ClusterDetailView(cluster: cluster).id(cluster.items.map(\.id))
             } else {
                 ContentUnavailableView(
@@ -79,7 +132,7 @@ struct SidebarView: View {
                     }
                     .keyboardShortcut("r")
                     .frame(maxWidth: .infinity)
-                    .disabled(model.isDeleting)
+                    .disabled(model.isDeleting || model.needsPhotoPermission || model.isPhotoPermissionDenied)
                 }
                 scanStatus.font(.caption).foregroundStyle(.secondary)
             }

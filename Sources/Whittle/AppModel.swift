@@ -72,6 +72,19 @@ final class AppModel: ObservableObject {
         authStatus = await PhotoLibraryService.requestAuthorization()
     }
 
+    var needsPhotoPermission: Bool { authStatus == .notDetermined }
+    var isPhotoPermissionDenied: Bool { authStatus == .denied || authStatus == .restricted }
+
+    func refreshAuthStatus() {
+        authStatus = PhotoLibraryService.currentAuthorization()
+    }
+
+    func openPrivacySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
     func saveAPIKey(_ key: String) throws {
         try KeychainStore.save(key)
         cancelJudge()
@@ -86,6 +99,11 @@ final class AppModel: ObservableObject {
 
     func startScan() {
         guard !isDeleting else { return }
+        // Never scan silently without access: surface the permission prompt instead.
+        guard !needsPhotoPermission, !isPhotoPermissionDenied else {
+            Task { await requestAccess() }
+            return
+        }
         cancelScan()
         cancelJudge()
         clusters = []
