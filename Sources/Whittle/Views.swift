@@ -504,7 +504,7 @@ struct AISettingsView: View {
             if let error = model.settingsError { Text(error).foregroundStyle(.red).font(.callout) }
             Text("Scanning and manual review need no key. No app telemetry. The model never marks or deletes photos by itself.")
                 .font(.caption).foregroundStyle(.secondary)
-            HStack { Spacer(); Button("Done") { }.keyboardShortcut(.defaultAction) }
+            HStack { Spacer(); Button("Done") { model.showSettings = false }.keyboardShortcut(.defaultAction) }
         }
         .padding(24).frame(width: 500)
         .textSelection(.enabled)
