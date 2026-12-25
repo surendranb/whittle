@@ -1,0 +1,19 @@
+* text=auto eol=lf
+
+*.swift text diff=swift
+*.md text
+*.yml text
+*.yaml text
+*.json text
+*.toml text
+*.html text
+*.sh text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.icns binary
+*.zip binary
+
+# Keep release notes out of GitHub's language statistics
+CHANGELOG.md linguist-generated=false

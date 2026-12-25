@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Whittle — Privacy</title>
-<meta name="description" content="What Whittle collects, what it never does, and where anonymous usage counts go.">
+<meta name="description" content="What Whittle sends, what it never sends, and what stays on your Mac.">
 <style>
   :root {
     --bg: #fef6e4; --ink: #001858; --muted: #5b5b5b;
@@ -34,6 +34,7 @@
   .card + .card { margin-top: 12px; }
   .card h3 { margin: 0 0 6px; font-size: 16px; color: var(--ink); }
   .card p { margin: 0; font-size: 14px; }
+  .card p + p { margin-top: 8px; }
   code { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font-size: 14px; }
   footer { border-top: 1px solid var(--line); padding: 22px 0 48px; color: var(--muted); font-size: 14px;
            display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
@@ -49,47 +50,63 @@
 
 <div class="hero wrap">
   <h1>Privacy</h1>
-  <p>Short version: your photos stay on your Mac, and the only data we see is anonymous counts.</p>
+  <p>Short version: your photos stay on your Mac unless you click Suggest, and Whittle sends us nothing.</p>
 </div>
 
 <section class="wrap">
   <h2>Your photos</h2>
   <div class="card">
-    <p>Scanning, grouping and similarity checks run entirely on your Mac. With a local model
-    (LM Studio or Ollama), nothing at all is sent anywhere. With the cloud model (Google AI
-    Studio), only small 768px JPEG copies plus measured numbers — sharpness, face count,
-    blink, tilt — are sent to Google to get a suggestion. Never originals, never names,
-    never locations. Deletion always needs your click plus macOS&rsquo;s own confirmation,
-    and photos go to Recently Deleted first.</p>
+    <p>Scanning, grouping and similarity checks run entirely on your Mac using Apple&rsquo;s Vision
+    framework. Nothing leaves the machine unless you add your own Google AI Studio API key, keep
+    &ldquo;Allow sending photo copies to Google&rdquo; on, and click <strong>Suggest</strong> for a
+    group. Only then are re-encoded JPEG copies (at most 1600&nbsp;px on the long edge) of that
+    group&rsquo;s photos sent directly from your Mac to Google&rsquo;s Decisions API, authenticated
+    with your key. Originals, filenames, Photos identifiers, location metadata and EXIF are not
+    sent: each copy is rebuilt from the decoded pixels. Google processes those requests under its
+    own terms (linked in the app&rsquo;s AI settings).</p>
+    <p>If some originals live only in iCloud Photos, macOS may download them from Apple so they can
+    be scanned or suggested; that traffic is between you and Apple. Deletion always needs your
+    click plus macOS&rsquo;s own confirmation, and photos go to Recently Deleted first.</p>
   </div>
 </section>
 
 <section class="wrap">
-  <h2>Anonymous usage telemetry</h2>
+  <h2>What leaves your Mac</h2>
   <div class="card">
-    <p>Whittle sends small, anonymous event counts to improve the product. Each install gets a
-    random ID — it is not tied to your name or Apple account. The events are limited to:</p>
-    <ul>
-      <li><strong>boot</strong> — app opened, model in use</li>
-      <li><strong>scan_completed</strong> — photos scanned, groups found, library size (bucketed ranges, not exact counts)</li>
-      <li><strong>suggest_used</strong> — backend (local/cloud) and whether a suggestion succeeded or errored</li>
-      <li><strong>suggestion_decided</strong> — you accepted the suggestion or overrode it</li>
-      <li><strong>photos_deleted</strong> — number of photos and bytes freed</li>
-    </ul>
-    <p>No photo contents, filenames, faces, or your location. At most, the country you connect
-    from (e.g. <code>IN</code>) — your IP address is discarded before anything is stored.</p>
+    <h3>Google Decisions API — only when you click Suggest</h3>
+    <p>Up to 1600&nbsp;px JPEG copies of the selected group plus the scoring rubric text. No
+    account, no analytics, nothing else. If you never click Suggest, the app makes no network
+    request of its own.</p>
   </div>
   <div class="card">
-    <h3>Where it goes</h3>
-    <p>Events go through an open-source relay (<a href="https://github.com/surendranb/whittle/tree/main/whittle-worker">whittle-worker</a>)
-    that allows only the events and fields listed above — anything else is dropped at the door —
-    then to PostHog, hosted in the EU. Your IP is never forwarded and PostHog is configured to
-    discard IP data; only the country from the relay is kept.</p>
+    <h3>Apple iCloud — only when needed</h3>
+    <p>If a photo is stored in iCloud and not on your Mac, macOS fetches a copy to display and
+    analyse it. This uses your existing iCloud account and PhotoKit.</p>
   </div>
   <div class="card">
-    <h3>Your choice</h3>
-    <p>Telemetry is pre-checked on first run and off is a single toggle in the app&rsquo;s footer,
-    anytime. Turning it off stops new events and clears anything waiting to be sent.</p>
+    <h3>Nothing to us</h3>
+    <p>Whittle has no accounts, no sign-in, and no telemetry. The app does not send usage events,
+    crash reports, device identifiers or IP addresses to the developer. There is no analytics code
+    in the app, and this website&rsquo;s worker is a static file server that stores nothing.</p>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>This website</h2>
+  <div class="card">
+    <p>The pages here are static files served by Cloudflare. Like any website, Cloudflare may keep
+    short-lived request logs (including IP address) for security and abuse prevention under its own
+    privacy policy. This site sets no cookies, runs no analytics scripts, and has no forms.</p>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Your key, your choice</h2>
+  <div class="card">
+    <p>Your Google AI Studio API key is stored only in the macOS Keychain on this Mac with
+    <code>WhenUnlockedThisDeviceOnly</code> accessibility and is sent only to Google over HTTPS.
+    You can turn cloud suggestions off at any time in AI settings, or remove the key there. The app
+    never uploads, logs, or displays the key (only its last four characters are shown as a hint).</p>
   </div>
 </section>
 

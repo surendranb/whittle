@@ -92,8 +92,8 @@
   <h2>How it works</h2>
   <div class="cards">
     <div class="card"><h3><span class="num">1</span>Scan a range</h3>
-      <p>Photos taken within 10 seconds of each other are grouped, and Apple&rsquo;s Vision
-      framework checks they actually look alike. Everything runs on your Mac.</p></div>
+      <p>Whittle uses Apple&rsquo;s Vision framework to compare your photos and group the ones
+      that look alike. Everything runs on your Mac.</p></div>
     <div class="card"><h3><span class="num">2</span>Get a suggestion</h3>
       <p>A vision model looks at small copies of the group and says which photo is sharpest,
       has eyes open, no blur — with a concrete reason for each.</p></div>
@@ -107,29 +107,26 @@
 </section>
 
 <section class="wrap">
-  <h2>Your photos never leave your Mac</h2>
+  <h2>Your photos stay on your Mac</h2>
   <ul>
     <li>Scanning, grouping and similarity checks use Apple&rsquo;s on-device frameworks.</li>
-    <li>With a <strong>local model</strong> (LM Studio or Ollama), nothing — not even a thumbnail — is sent anywhere.</li>
-    <li>With the <strong>cloud model</strong>, only small 768px JPEG copies plus measured numbers
-    (sharpness, face count, blink, tilt) go to Google; never originals, names, or locations.</li>
-    <li>We capture anonymous telemetry to improve Whittle — opt out anytime. <a href="/privacy">Read more</a>.</li>
+    <li>Nothing leaves your Mac unless you add your own API key and click <strong>Suggest</strong>.</li>
+    <li>Then, only 1600&nbsp;px JPEG copies of the selected group go directly to Google; never
+    originals, filenames, identifiers, or locations.</li>
+    <li>Whittle sends no telemetry: no accounts, no analytics. <a href="/privacy">Read more</a>.</li>
   </ul>
 </section>
 
 <section class="wrap">
   <h2>Which model?</h2>
   <div class="cards">
-    <div class="card"><h3>LM Studio (free, local)</h3>
-      <p>Recommended. Load any vision model like Qwen3-VL-4B; Whittle finds it automatically.
-      Fast and fully offline.</p></div>
-    <div class="card"><h3>Ollama (free, local)</h3>
-      <p>Also detected automatically on its default port. Same privacy as LM Studio.</p></div>
-    <div class="card"><h3>Google AI Studio (free tier, cloud)</h3>
-      <p>Gemini Flash via a key you add in Settings. The zero-install path; sends only the
-      small copies described above.</p></div>
-    <div class="card"><h3>Apple Foundation Models</h3>
-      <p>Coming when macOS ships image input.</p></div>
+    <div class="card"><h3>Google AI Studio (cloud, optional)</h3>
+      <p>Add your own Google AI Studio API key in AI settings. Clicking Suggest sends only the
+      small copies described above to Google&rsquo;s Decisions API. Scanning and manual review
+      work without a key.</p></div>
+    <div class="card"><h3>On-device (free, always)</h3>
+      <p>Grouping and review are local and need no model download. Apple Foundation Models
+      support is planned once macOS ships image input.</p></div>
   </div>
 </section>
 

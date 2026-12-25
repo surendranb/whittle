@@ -1,5 +1,10 @@
 # Photo Culler (working name) — Design
 
+> **Archived design note (August 2026).** Superseded: the shipped app uses the
+> Google Decisions API (cloud, optional) instead of a local LM Studio model and
+> has no temporal grouping pass. See [../../README.md](../../README.md) for
+> current behavior. Kept for historical context only.
+
 **Date:** 2026-08-08 · **Status:** Approved by user ("focus on the MVP")
 
 ## Problem

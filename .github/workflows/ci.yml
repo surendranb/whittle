@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Test and build (macOS)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: swift --version && sw_vers
+
+      - name: Check shell scripts
+        run: |
+          bash -n build.sh test.sh clt-workaround.sh scripts/release.sh
+
+      - name: Unit tests
+        run: ./test.sh
+
+      - name: Build universal app (ad-hoc signed)
+        run: ./build.sh
+
+      - name: Verify bundle
+        run: |
+          lipo -archs .build/Whittle.app/Contents/MacOS/Whittle
+          codesign --verify --deep --strict --verbose=2 .build/Whittle.app
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" .build/Whittle.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :NSPhotoLibraryUsageDescription" .build/Whittle.app/Contents/Info.plist
+
+      - name: Worker type check
+        working-directory: whittle-worker
+        run: |
+          if [ -f package.json ]; then npm ci && npm run --if-present typecheck; else echo "No worker package.json; skipping"; fi

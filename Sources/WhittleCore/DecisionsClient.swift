@@ -10,6 +10,12 @@ public enum DecisionsClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 90
         configuration.timeoutIntervalForResource = 120
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieStorage = nil
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.waitsForConnectivity = false
+        configuration.tlsMinimumSupportedProtocolVersion = .TLSv12
         return URLSession(configuration: configuration)
     }()
 
@@ -23,6 +29,7 @@ public enum DecisionsClient {
         request.httpMethod = "POST"
         request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.httpBody = try DecisionRubric.request(jpegs: jpegs)
         let (data, response) = try await (session ?? Self.session).data(for: request)
         try Task.checkCancellation()
