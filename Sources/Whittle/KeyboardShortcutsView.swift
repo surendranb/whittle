@@ -35,16 +35,21 @@ struct KeyboardHintBar: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        HStack(spacing: Layout.m) {
-            shortcut("←", "→", "move")
-            shortcut("Space", nil, "zoom")
-            shortcut("A", nil, "accept")
-            shortcut("Return", nil, "keep")
-            shortcut("Delete", nil, "discard")
-            Spacer()
+        HStack(spacing: Layout.s) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Layout.m) {
+                    shortcut("←", "→", "move")
+                    shortcut("Space", nil, "zoom")
+                    shortcut("A", nil, "accept")
+                    shortcut("Return", nil, "keep")
+                    shortcut("Delete", nil, "discard")
+                }
+                .padding(.vertical, 1)
+            }
             Button("All shortcuts") { model.showShortcuts = true }
                 .buttonStyle(.link)
                 .font(.caption)
+                .fixedSize()
                 .help("Show all keyboard shortcuts (⌘/)")
         }
         .padding(.horizontal, Layout.m)
@@ -55,8 +60,12 @@ struct KeyboardHintBar: View {
         HStack(spacing: 4) {
             KeyCap(label: first)
             if let second { KeyCap(label: second) }
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize()
         }
+        .fixedSize()
     }
 }
 

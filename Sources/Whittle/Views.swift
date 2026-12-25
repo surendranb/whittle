@@ -93,19 +93,22 @@ struct MainView: View {
         }
     }
 
-    @ViewBuilder private var detail: some View {
-        Group {
-            if model.needsPhotoPermission {
-                if model.onboardingDismissed { PhotoAccessPromptView() } else { FirstRunView() }
-            } else if model.isPhotoPermissionDenied {
-                PhotoAccessDeniedView()
-            } else if let cluster = model.selectedCluster {
-                ClusterDetailView(cluster: cluster).id(cluster.items.map(\.id))
-            } else {
-                EmptyDetailView()
+    private var detail: some View {
+        GeometryReader { proxy in
+            Group {
+                if model.needsPhotoPermission {
+                    if model.onboardingDismissed { PhotoAccessPromptView() } else { FirstRunView() }
+                } else if model.isPhotoPermissionDenied {
+                    PhotoAccessDeniedView()
+                } else if let cluster = model.selectedCluster {
+                    ClusterDetailView(cluster: cluster).id(cluster.items.map(\.id))
+                } else {
+                    EmptyDetailView()
+                }
             }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            .background(Layout.background)
         }
-        .background(Layout.background)
     }
 }
 
@@ -139,44 +142,51 @@ struct SidebarView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            sidebarControls
-                .padding(.top, Layout.titleBarClearance)
-                .padding(.horizontal, Layout.m)
-                .padding(.bottom, Layout.m)
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                sidebarControls
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+                    .padding(.top, Layout.titleBarClearance)
+                    .padding(.horizontal, Layout.m)
+                    .padding(.bottom, Layout.m)
 
-            List(selection: $model.selectedClusterID) {
-                if model.scanRange == .custom {
-                    Section("Custom range") {
-                        DatePicker("From", selection: $model.customStart, in: ...model.customEnd, displayedComponents: .date)
-                        DatePicker("To", selection: $model.customEnd, in: model.customStart...Date(), displayedComponents: .date)
+                List(selection: $model.selectedClusterID) {
+                    if model.scanRange == .custom {
+                        Section("Custom range") {
+                            DatePicker("From", selection: $model.customStart, in: ...model.customEnd, displayedComponents: .date)
+                            DatePicker("To", selection: $model.customEnd, in: model.customStart...Date(), displayedComponents: .date)
+                        }
                     }
-                }
-                if model.isScanning || !model.clusters.isEmpty {
+                    if model.isScanning || !model.clusters.isEmpty {
+                        Section {
+                            scanStatus
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     Section {
-                        scanStatus
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Section {
-                    if model.clusters.isEmpty {
-                        Text(model.isScanning ? "Finding similar shots…" : "Choose a range and scan.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .padding(.vertical, Layout.xs)
-                    } else {
-                        ForEach(model.clusters) { cluster in
-                            ClusterRow(cluster: cluster).tag(cluster.id)
+                        if model.clusters.isEmpty {
+                            Text(model.isScanning ? "Finding similar shots…" : "Choose a range and scan.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .padding(.vertical, Layout.xs)
+                        } else {
+                            ForEach(model.clusters) { cluster in
+                                ClusterRow(cluster: cluster).tag(cluster.id)
+                            }
                         }
                     }
                 }
+                .listStyle(.sidebar)
+                .disabled(model.isDeleting)
+                .frame(maxHeight: .infinity)
+                Divider()
+                sidebarFooter
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
             }
-            .listStyle(.sidebar)
-            .disabled(model.isDeleting)
-            .frame(maxHeight: .infinity)
-            Divider()
-            sidebarFooter
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
         .confirmationDialog("Start a new scan?", isPresented: $model.confirmScan) {
             Button("Clear review decisions and scan", role: .destructive) { model.startScan() }
@@ -243,6 +253,7 @@ struct SidebarView: View {
                 .foregroundStyle(.secondary)
         }
         .padding(Layout.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var scanStatus: some View {
@@ -308,14 +319,46 @@ struct ClusterDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             JudgePanel(cluster: cluster)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
             Divider()
+            photoGrid
+            Divider()
+            KeyboardHintBar()
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+        }
+        .padding(.top, Layout.titleBarClearance)
+        .navigationTitle("\(cluster.items.count) photos")
+        .navigationSubtitle(cluster.dateLabel)
+        .overlay {
+            if model.zoomed {
+                ZoomOverlay(cluster: cluster)
+            }
+        }
+    }
+
+    /// Fills the available width with as many cards as the group has (up to
+    /// what fits), caps card size, and centres the grid when it is narrower
+    /// than the detail pane — no snap-to-edge dead space at wide widths.
+    private var photoGrid: some View {
+        GeometryReader { geo in
+            let spacing = Layout.cardSpacing
+            let available = max(geo.size.width - Layout.m * 2, Layout.cardMinWidth)
+            let fitCount = max(1, Int((available + spacing) / (Layout.cardMinWidth + spacing)))
+            let itemCount = max(cluster.items.count, 1)
+            let columns = max(1, min(fitCount, itemCount))
+            let rawWidth = (available - CGFloat(columns - 1) * spacing) / CGFloat(columns)
+            let cardWidth = min(max(rawWidth, 1), Layout.cardMaxWidth)
+            let gridWidth = cardWidth * CGFloat(columns) + spacing * CGFloat(columns - 1)
+
             ScrollView {
-                LazyVGrid(columns: [
-                    GridItem(
-                        .adaptive(minimum: Layout.cardMinWidth, maximum: Layout.cardMaxWidth),
-                        spacing: Layout.cardSpacing,
-                        alignment: .top)
-                ], spacing: Layout.cardSpacing) {
+                LazyVGrid(
+                    columns: Array(
+                        repeating: GridItem(.fixed(cardWidth), spacing: spacing, alignment: .top),
+                        count: columns),
+                    spacing: spacing
+                ) {
                     ForEach(Array(cluster.items.enumerated()), id: \.element.id) { index, item in
                         PhotoCard(
                             item: item, index: index,
@@ -330,23 +373,13 @@ struct ClusterDetailView: View {
                         .onTapGesture { model.focusedIndex = index }
                     }
                 }
-                .padding(Layout.m)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .frame(width: gridWidth)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Layout.m)
             }
             .onKeyPress { press in handleKey(press, model: model, cluster: cluster) }
-            Divider()
-            KeyboardHintBar()
-        }
-        .padding(.top, Layout.titleBarClearance)
-        .navigationTitle("\(cluster.items.count) photos")
-        .navigationSubtitle(cluster.dateLabel)
-        .overlay {
-            if model.zoomed {
-                ZoomOverlay(cluster: cluster)
-            }
         }
     }
-
 }
 
 struct ZoomOverlay: View {
@@ -418,61 +451,81 @@ struct JudgePanel: View {
     let cluster: PhotoCluster
 
     var body: some View {
-        HStack(alignment: .center, spacing: Layout.m) {
-            VStack(alignment: .leading, spacing: Layout.xs) {
-                HStack(spacing: Layout.xs) {
-                    Image(systemName: "sparkles")
-                        .foregroundStyle(Layout.accent)
-                        .accessibilityHidden(true)
-                    Text("Gemini Decision 2")
-                        .font(.caption.weight(.semibold))
-                    Text("· cloud")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                status
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-                if model.verdicts[cluster.id] != nil {
-                    Text("Model estimates · four equally weighted criteria, 0–2 each · experimental cutoffs")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: Layout.m) {
+                info
+                Spacer(minLength: Layout.s)
+                actions
             }
-            .layoutPriority(1)
-            Spacer(minLength: Layout.s)
-            if case .loading = model.judgeStates[cluster.id] ?? .idle {
-                ProgressView().controlSize(.small)
-                Button("Cancel") { model.cancelJudge() }
-                    .help("Stop this suggestion")
-            } else {
+            VStack(alignment: .leading, spacing: Layout.s) {
+                info
                 HStack(spacing: Layout.s) {
-                    if !model.hasAPIKey {
-                        Button("Add key…") { model.showSettings = true }
-                            .buttonStyle(.bordered)
-                            .help("Add a Google AI Studio key for cloud suggestions")
-                    }
-                    Button(model.verdicts[cluster.id] == nil ? "Suggest" : "Score again", systemImage: "sparkles") {
-                        model.judge(cluster: cluster)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(!model.canSuggest)
-                    .help("Send this group's photo copies to Google for rubric scoring")
-                    if let verdict = model.verdicts[cluster.id], verdict.reviewReason == nil {
-                        Button("Accept set", systemImage: "checkmark") { model.acceptSuggestion(cluster: cluster) }
-                            .buttonStyle(.borderedProminent)
-                            .tint(Layout.accent)
-                            .foregroundStyle(Layout.accentInk)
-                            .disabled(model.isDeleting)
-                            .help("Keep the suggestion and mark the rest as discards. Nothing is deleted yet.")
-                    }
+                    Spacer(minLength: 0)
+                    actions
                 }
-                .fixedSize(horizontal: true, vertical: false)
             }
         }
         .padding(.horizontal, Layout.m)
         .padding(.vertical, Layout.m - 4)
+    }
+
+    private var info: some View {
+        VStack(alignment: .leading, spacing: Layout.xs) {
+            HStack(spacing: Layout.xs) {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(Layout.accent)
+                    .accessibilityHidden(true)
+                Text("Gemini Decision 2")
+                    .font(.caption.weight(.semibold))
+                Text("· cloud")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            status
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+            if model.verdicts[cluster.id] != nil {
+                Text("Model estimates · four equally weighted criteria, 0–2 each · experimental cutoffs")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .layoutPriority(1)
+    }
+
+    @ViewBuilder private var actions: some View {
+        if case .loading = model.judgeStates[cluster.id] ?? .idle {
+            HStack(spacing: Layout.s) {
+                ProgressView().controlSize(.small)
+                Button("Cancel") { model.cancelJudge() }
+                    .help("Stop this suggestion")
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        } else {
+            HStack(spacing: Layout.s) {
+                if !model.hasAPIKey {
+                    Button("Add key…") { model.showSettings = true }
+                        .buttonStyle(.bordered)
+                        .help("Add a Google AI Studio key for cloud suggestions")
+                }
+                Button(model.verdicts[cluster.id] == nil ? "Suggest" : "Score again", systemImage: "sparkles") {
+                    model.judge(cluster: cluster)
+                }
+                .buttonStyle(.bordered)
+                .disabled(!model.canSuggest)
+                .help("Send this group's photo copies to Google for rubric scoring")
+                if let verdict = model.verdicts[cluster.id], verdict.reviewReason == nil {
+                    Button("Accept set", systemImage: "checkmark") { model.acceptSuggestion(cluster: cluster) }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Layout.accent)
+                        .foregroundStyle(Layout.accentInk)
+                        .disabled(model.isDeleting)
+                        .help("Keep the suggestion and mark the rest as discards. Nothing is deleted yet.")
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
     }
 
     @ViewBuilder private var status: some View {
