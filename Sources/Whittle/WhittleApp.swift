@@ -6,8 +6,21 @@ struct WhittleApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
                 .environmentObject(model)
+        }
+        .commands {
+            CommandMenu("Review") {
+                Button("Scan Range") { model.requestScan() }
+                    .keyboardShortcut("r", modifiers: .command)
+                Button("Stop Scan") { model.cancelScan() }
+                    .disabled(!model.isScanning)
+                Divider()
+                Button("AI Settings…") { model.showSettings = true }
+                    .keyboardShortcut(",", modifiers: .command)
+                Button("Keyboard Shortcuts…") { model.showShortcuts = true }
+                    .keyboardShortcut("/", modifiers: .command)
+            }
         }
     }
 }
