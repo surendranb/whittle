@@ -103,11 +103,13 @@
 <section class="wrap">
   <h2>Your key, your choice</h2>
   <div class="card">
-    <p>Your Google AI Studio API key is kept only in memory for the current session and is not
-    saved to disk. It is sent only to Google over HTTPS. You can turn cloud suggestions off at any
-    time in AI settings, or remove the key there. The app never uploads, logs, or displays the key
-    (only its last four characters are shown as a hint). Saved Keychain storage is planned for a
-    later release.</p>
+    <p>Your Google AI Studio API key works for the current session in memory only. If you press
+    Save to Keychain in AI settings, it is stored in the macOS Keychain on this Mac with
+    <code>WhenUnlockedThisDeviceOnly</code> accessibility and read back only when you click
+    Suggest; Whittle never touches the Keychain at launch. It is sent only to Google over HTTPS.
+    You can turn cloud suggestions off at any time in AI settings, or remove the saved key there.
+    The app never uploads, logs, or displays the key (only its last four characters are shown as a
+    hint).</p>
   </div>
 </section>
 

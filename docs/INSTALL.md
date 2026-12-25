@@ -31,7 +31,9 @@ them; nothing is deleted until you mark photos and confirm, first in Whittle and
 then in macOS's own prompt.
 
 Cloud suggestions are optional. To use them, open **AI settings**, paste a
-Google AI Studio API key (kept only for the current session), and keep the "Allow
+Google AI Studio API key. It works for the current session right away; press
+**Save to Keychain** if you want Whittle to remember it (stored in the macOS
+Keychain and read back only when you click Suggest). Keep the "Allow
 sending photo copies to Google" toggle on. Clicking **Suggest** sends small
 JPEG copies of that group to Google's Decisions API. Scanning and manual review
 work without a key.
@@ -40,8 +42,9 @@ work without a key.
 
 Remove your API key from AI settings first, then quit Whittle and move
 `Whittle.app` to the Trash. Preferences live in
-`~/Library/Preferences/com.surendran.whittle.plist`. The API key is not saved:
-it is cleared when Whittle quits.
+`~/Library/Preferences/com.surendran.whittle.plist`. A session-only API key is
+cleared when Whittle quits; a saved key lives in Keychain Access under service
+`com.surendran.whittle`.
 
 ## Verifying a build
 

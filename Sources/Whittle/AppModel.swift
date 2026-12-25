@@ -24,16 +24,26 @@ final class AppModel: ObservableObject {
     @Published var verdicts: [String: DecisionVerdict] = [:]
     @Published var judgeStates: [String: JudgeState] = [:]
 
-    // The API key is kept in memory for this session only. Nothing touches the
-    // system Keychain, so the app never blocks on a macOS authentication prompt.
+    // The key lives in memory for the session. Nothing here touches the
+    // Keychain at launch: a saved key is written only when the user presses
+    // Save to Keychain, and read back only when a suggestion needs it.
     @Published private(set) var apiKey: String?
     @Published private(set) var keyRejected = false
+    @Published private(set) var savedKeyExists =
+        UserDefaults.standard.string(forKey: "keychain.lastFour") != nil
+    @Published private(set) var savedKeySuffix: String? =
+        UserDefaults.standard.string(forKey: "keychain.lastFour")
+    @Published var keychainNotice: String?
 
-    var hasAPIKey: Bool { apiKey != nil }
+    private static let keychainSuffixKey = "keychain.lastFour"
+
+    var hasSessionAPIKey: Bool { apiKey != nil }
+    var hasSavedAPIKey: Bool { savedKeyExists }
+    var hasAPIKey: Bool { hasSessionAPIKey || hasSavedAPIKey }
 
     var keySuffix: String? {
-        guard let key = apiKey, key.count >= 4 else { return nil }
-        return String(key.suffix(4))
+        if let key = apiKey, key.count >= 4 { return String(key.suffix(4)) }
+        return savedKeySuffix
     }
 
     @Published var cloudAllowed = UserDefaults.standard.bool(forKey: "decisions.cloudAllowed") {
@@ -47,7 +57,9 @@ final class AppModel: ObservableObject {
 
     // View-local UI state kept in the model because this CLT-only toolchain
     // cannot expand SwiftUI property-wrapper macros (@State, @FocusState).
-    @Published var showSettings = false
+    @Published var showSettings = false {
+        didSet { if showSettings { refreshSavedKeyStatus() } }
+    }
     @Published var showShortcuts = false
     @Published var confirmScan = false
     @Published var showReview = false
@@ -111,15 +123,74 @@ final class AppModel: ObservableObject {
     func saveAPIKey(_ key: String) {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        applySessionKey(trimmed)
+        keychainNotice = "Key active for this session. Closing Whittle clears it."
+    }
+
+    /// Explicit opt-in: the only path that writes the key to the Keychain.
+    /// macOS may show its access prompt when this runs.
+    func saveAPIKeyToKeychain(_ key: String) {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        applySessionKey(trimmed)
+        do {
+            try KeychainStore.save(trimmed)
+            setSavedKey(exists: true, suffix: String(trimmed.suffix(4)))
+            keychainNotice = nil
+        } catch {
+            keychainNotice = Self.keychainMessage(for: error)
+        }
+    }
+
+    func removeSavedKey() {
+        do {
+            try KeychainStore.delete()
+            setSavedKey(exists: false, suffix: nil)
+            keychainNotice = nil
+        } catch {
+            keychainNotice = Self.keychainMessage(for: error)
+        }
+    }
+
+    /// Attribute-only check that never prompts; called when AI settings opens.
+    func refreshSavedKeyStatus() {
+        let exists = KeychainStore.exists
+        if exists != savedKeyExists {
+            setSavedKey(exists: exists, suffix: exists ? savedKeySuffix : nil)
+        }
+    }
+
+    private func applySessionKey(_ key: String) {
         cancelJudge()
-        apiKey = trimmed
+        apiKey = key
         keyRejected = false
+    }
+
+    private func setSavedKey(exists: Bool, suffix: String?) {
+        savedKeyExists = exists
+        savedKeySuffix = exists ? suffix : nil
+        if let suffix, exists {
+            UserDefaults.standard.set(suffix, forKey: Self.keychainSuffixKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Self.keychainSuffixKey)
+        }
+    }
+
+    nonisolated static func keychainMessage(for error: Error) -> String {
+        if let failure = error as? KeychainStore.Failure, let text = failure.errorDescription {
+            return text
+        }
+        if let decision = error as? DecisionError {
+            return judgeFailureMessage(for: decision)
+        }
+        return "Whittle couldn't reach the macOS Keychain. Your key still works for this session; paste it again next time or try saving once more."
     }
 
     func removeAPIKey() {
         cancelJudge()
         apiKey = nil
         keyRejected = false
+        keychainNotice = nil
     }
 
     func requestScan() {
@@ -255,7 +326,22 @@ final class AppModel: ObservableObject {
                 }
             }
             do {
-                guard let key = apiKey else { throw DecisionError.missingKey }
+                let key: String
+                if let sessionKey = apiKey {
+                    key = sessionKey
+                } else if savedKeyExists {
+                    judgeStates[cluster.id] = .loading(
+                        stage: "Reading your saved key from the Keychain…", startedAt: started)
+                    guard let loaded = try await KeychainStore.loadAsync(), !loaded.isEmpty else {
+                        throw DecisionError.missingKey
+                    }
+                    guard judgeToken == token else { return }
+                    apiKey = loaded
+                    keyRejected = false
+                    key = loaded
+                } else {
+                    throw DecisionError.missingKey
+                }
                 let assets = PhotoLibraryService.fetchAssets(withIdentifiers: cluster.items.map(\.id))
                 let byID = Dictionary(uniqueKeysWithValues: assets.map { ($0.localIdentifier, $0) })
                 var jpegs: [Data] = []
@@ -285,6 +371,10 @@ final class AppModel: ObservableObject {
                 judgeStates[cluster.id] = .done
             } catch {
                 guard judgeToken == token, !Task.isCancelled else { return }
+                if error is KeychainStore.Failure {
+                    judgeStates[cluster.id] = .failed(Self.keychainMessage(for: error))
+                    return
+                }
                 if let decision = error as? DecisionError, case .http(let status) = decision,
                    status == 401 || status == 403 {
                     keyRejected = true
