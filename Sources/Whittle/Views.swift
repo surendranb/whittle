@@ -80,7 +80,9 @@ struct MainView: View {
                 Button("AI settings", systemImage: model.hasAPIKey ? "key.fill" : "key") {
                     model.showSettings = true
                 }
-                .help(model.hasAPIKey ? "AI settings — key active for this session" : "AI settings — no API key")
+                .help(model.hasSavedAPIKey ? "AI settings — key saved in Keychain"
+                      : model.hasAPIKey ? "AI settings — key active for this session"
+                      : "AI settings — no API key")
             }
         }
         .alert("Couldn't delete photos", isPresented: Binding(

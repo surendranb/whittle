@@ -32,10 +32,14 @@ request logs for security as any web host does.
 
 ## Your API key
 
-Your Google AI Studio API key is kept only in memory for the current session
-and is not saved to disk. It is sent only to Google over HTTPS. The app displays
-at most its last four characters and never logs it. Saved Keychain storage is
-planned for a later release.
+Your Google AI Studio API key works for the current session in memory only. If
+you press Save to Keychain in AI settings, it is stored in the macOS Keychain
+on this Mac (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`) and read back only
+when you click Suggest. Whittle never touches the Keychain at launch, and you
+can remove the saved key in AI settings at any time. In both cases the key is
+sent only to Google over HTTPS. The app displays at most its last four
+characters, keeps those four in its preferences for the saved-key badge, and
+never logs the key.
 
 ## Your photos and deletions
 

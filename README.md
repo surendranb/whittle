@@ -117,10 +117,12 @@ Full policy: [PRIVACY.md](PRIVACY.md).
 - **No telemetry**: no analytics, crash reporting, or update checks. The
   project website is a static Cloudflare Worker with no storage or scripts.
 
-Your API key is kept only in memory for the current session and is not saved
-to disk. It is sent only to Google over HTTPS, is never logged, and is never
-displayed beyond its last four characters. Saved Keychain storage is planned
-for a later release.
+Your API key works for the current session in memory only. If you press Save
+to Keychain in AI settings, it is stored in the macOS Keychain
+(`WhenUnlockedThisDeviceOnly`) and read back only when you click Suggest;
+Whittle never touches the Keychain at launch, and you can remove the saved key
+at any time. In both cases the key is sent only to Google over HTTPS, is never
+logged, and is never displayed beyond its last four characters.
 
 ## Development
 
