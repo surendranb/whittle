@@ -7,6 +7,10 @@ import WhittleCore
 @MainActor
 final class AppModel: ObservableObject {
     @Published var authStatus = PhotoLibraryService.currentAuthorization()
+    @Published var isRequestingPhotoAccess = false
+    @Published var onboardingDismissed = UserDefaults.standard.bool(forKey: "onboarding.dismissed") {
+        didSet { UserDefaults.standard.set(onboardingDismissed, forKey: "onboarding.dismissed") }
+    }
     @Published var scanRange = ScanRange(
         rawValue: UserDefaults.standard.string(forKey: "scanRange") ?? "") ?? .month {
         didSet { UserDefaults.standard.set(scanRange.rawValue, forKey: "scanRange") }
@@ -19,8 +23,19 @@ final class AppModel: ObservableObject {
     @Published var decisions: [String: Decision] = [:]
     @Published var verdicts: [String: DecisionVerdict] = [:]
     @Published var judgeStates: [String: JudgeState] = [:]
-    @Published var hasAPIKey = KeychainStore.exists
-    @Published var keySuffix: String?
+
+    // The API key is kept in memory for this session only. Nothing touches the
+    // system Keychain, so the app never blocks on a macOS authentication prompt.
+    @Published private(set) var apiKey: String?
+    @Published private(set) var keyRejected = false
+
+    var hasAPIKey: Bool { apiKey != nil }
+
+    var keySuffix: String? {
+        guard let key = apiKey, key.count >= 4 else { return nil }
+        return String(key.suffix(4))
+    }
+
     @Published var cloudAllowed = UserDefaults.standard.bool(forKey: "decisions.cloudAllowed") {
         didSet {
             UserDefaults.standard.set(cloudAllowed, forKey: "decisions.cloudAllowed")
@@ -33,13 +48,13 @@ final class AppModel: ObservableObject {
     // View-local UI state kept in the model because this CLT-only toolchain
     // cannot expand SwiftUI property-wrapper macros (@State, @FocusState).
     @Published var showSettings = false
+    @Published var showShortcuts = false
     @Published var confirmScan = false
     @Published var showReview = false
     @Published var focusedIndex = 0
     @Published var zoomed = false
     @Published var gridFocused = false
     @Published var apiKeyInput = ""
-    @Published var settingsError: String?
     @Published var thumbnailImages: [String: NSImage] = [:]
 
     private var scanTask: Task<Void, Never>?
@@ -69,12 +84,19 @@ final class AppModel: ObservableObject {
         cluster.items.allSatisfy { (decisions[$0.id] ?? .undecided) != .undecided }
     }
 
+    var needsPhotoPermission: Bool { authStatus == .notDetermined }
+    var isPhotoPermissionDenied: Bool { authStatus == .denied || authStatus == .restricted }
+
     func requestAccess() async {
+        guard !isRequestingPhotoAccess else { return }
+        isRequestingPhotoAccess = true
+        defer { isRequestingPhotoAccess = false }
         authStatus = await PhotoLibraryService.requestAuthorization()
     }
 
-    var needsPhotoPermission: Bool { authStatus == .notDetermined }
-    var isPhotoPermissionDenied: Bool { authStatus == .denied || authStatus == .restricted }
+    func dismissOnboarding() {
+        onboardingDismissed = true
+    }
 
     func refreshAuthStatus() {
         authStatus = PhotoLibraryService.currentAuthorization()
@@ -86,30 +108,31 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func saveAPIKey(_ key: String) throws {
-        try KeychainStore.save(key)
+    func saveAPIKey(_ key: String) {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
         cancelJudge()
-        refreshKeyState()
+        apiKey = trimmed
+        keyRejected = false
     }
 
-    func removeAPIKey() throws {
+    func removeAPIKey() {
         cancelJudge()
-        try KeychainStore.delete()
-        refreshKeyState()
+        apiKey = nil
+        keyRejected = false
     }
 
-    init() {
-        refreshKeyState()
-    }
-
-    /// Reflects real Keychain state, including a last-4 hint for the settings UI.
-    func refreshKeyState() {
-        hasAPIKey = KeychainStore.exists
-        guard let key = (try? KeychainStore.load()) ?? nil, key.count >= 4 else {
-            keySuffix = nil
+    func requestScan() {
+        guard !isScanning, !isDeleting else { return }
+        if needsPhotoPermission || isPhotoPermissionDenied {
+            Task { await requestAccess() }
             return
         }
-        keySuffix = String(key.suffix(4))
+        if decisions.values.contains(where: { $0 != .undecided }) {
+            confirmScan = true
+        } else {
+            startScan()
+        }
     }
 
     func startScan() {
@@ -207,10 +230,16 @@ final class AppModel: ObservableObject {
     }
 
     func judge(cluster: PhotoCluster) {
+        // Suggestions re-read the group's photos from the library, so they need access.
+        if needsPhotoPermission || isPhotoPermissionDenied {
+            judgeStates[cluster.id] = .failed(
+                "Photos access is off. Turn it on in System Settings › Privacy & Security › Photos, then try Suggest again.")
+            return
+        }
         guard canSuggest else { return }
         cancelJudge()
         guard (2...DecisionRubric.maxPhotos).contains(cluster.items.count) else {
-            judgeStates[cluster.id] = .failed(DecisionError.invalidGroup.localizedDescription)
+            judgeStates[cluster.id] = .failed(Self.judgeFailureMessage(for: DecisionError.invalidGroup))
             return
         }
         let token = judgeToken
@@ -226,7 +255,7 @@ final class AppModel: ObservableObject {
                 }
             }
             do {
-                guard let key = try KeychainStore.load() else { throw DecisionError.missingKey }
+                guard let key = apiKey else { throw DecisionError.missingKey }
                 let assets = PhotoLibraryService.fetchAssets(withIdentifiers: cluster.items.map(\.id))
                 let byID = Dictionary(uniqueKeysWithValues: assets.map { ($0.localIdentifier, $0) })
                 var jpegs: [Data] = []
@@ -248,7 +277,7 @@ final class AppModel: ObservableObject {
                 }
                 guard judgeToken == token, cloudAllowed else { return }
                 judgeStates[cluster.id] = .loading(
-                    stage: "Google is scoring \(jpegs.count) photos…", startedAt: started)
+                    stage: "Sending \(jpegs.count) photo copies to Google…", startedAt: started)
                 let verdict = try await DecisionsClient.judge(jpegs: jpegs, apiKey: key)
                 try Task.checkCancellation()
                 guard judgeToken == token else { return }
@@ -256,9 +285,58 @@ final class AppModel: ObservableObject {
                 judgeStates[cluster.id] = .done
             } catch {
                 guard judgeToken == token, !Task.isCancelled else { return }
-                judgeStates[cluster.id] = .failed(error.localizedDescription)
+                if let decision = error as? DecisionError, case .http(let status) = decision,
+                   status == 401 || status == 403 {
+                    keyRejected = true
+                }
+                judgeStates[cluster.id] = .failed(Self.judgeFailureMessage(for: error))
             }
         }
+    }
+
+    /// Plain-language failure copy: names the component that failed and the next step.
+    nonisolated static func judgeFailureMessage(for error: Error) -> String {
+        if let decision = error as? DecisionError {
+            switch decision {
+            case .invalidGroup:
+                return "Gemini suggestions work on groups of 2–40 photos. Choose these manually."
+            case .requestTooLarge:
+                return "This group is too large to send to Google. Review it manually."
+            case .missingKey:
+                return "No API key yet. Add one in AI settings, or choose manually."
+            case .invalidResponse:
+                return "Google's reply was incomplete, so no suggestion was applied. Try Suggest again or choose manually."
+            case .blocked:
+                return "Google's safety filter blocked this group. Choose manually."
+            case .http(let status):
+                switch status {
+                case 401, 403:
+                    return "Google rejected the API key. Check it in AI settings, then try Suggest again."
+                case 429:
+                    return "Google's rate limit was reached. Wait a minute, then try Suggest again."
+                case 500...599:
+                    return "Google's service is having trouble (HTTP \(status)). Try Suggest again in a minute, or choose manually."
+                default:
+                    return "Google couldn't process this group (HTTP \(status)). Try again, or choose manually."
+                }
+            }
+        }
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet, .networkConnectionLost:
+                return "No internet connection. Reconnect, then try Suggest again."
+            case .timedOut:
+                return "Google didn't respond in time. Try Suggest again, or choose manually."
+            case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+                return "Couldn't reach Google. Check your connection, then try Suggest again."
+            default:
+                return "Couldn't reach Google. Check your connection, then try Suggest again."
+            }
+        }
+        if error is CocoaError {
+            return "Couldn't read one of these photos from your library. Check that Photos access is on, then try again."
+        }
+        return "Suggestion failed. Try Suggest again, or choose manually."
     }
 
     func cancelJudge() {

@@ -49,51 +49,6 @@ struct ContentView: View {
     }
 }
 
-// MARK: - Onboarding (permission states; no @State macros)
-struct WelcomeView: View {
-    @EnvironmentObject var model: AppModel
-
-    var body: some View {
-        VStack(spacing: Layout.s) {
-            Image(systemName: "photo.stack")
-                .font(.system(size: 56))
-                .foregroundStyle(.tint)
-            Text("Find your best shots")
-                .font(.title.bold())
-            VStack(alignment: .leading, spacing: Layout.xs) {
-                Label("Whittle groups visually similar photos from your library.", systemImage: "rectangle.stack")
-                Label("Ask Gemini Decision 2 to score a group and suggest keepers — optional, uses your own API key.", systemImage: "sparkles")
-                Label("Nothing is ever deleted without your explicit confirmation.", systemImage: "hand.raised")
-            }
-            .foregroundStyle(.secondary)
-            Button("Grant Photos Access", systemImage: "lock.open") {
-                Task { await model.requestAccess() }
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            Text("Used only on this Mac. You can change this in System Settings › Privacy & Security › Photos.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding(Layout.l)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-struct PermissionDeniedView: View {
-    @EnvironmentObject var model: AppModel
-
-    var body: some View {
-        ContentUnavailableView {
-            Label("Photos access is off", systemImage: "lock.fill")
-        } description: {
-            Text("Whittle needs access to your photo library to find similar shots. Enable it for Whittle in System Settings › Privacy & Security › Photos, then come back here.")
-        } actions: {
-            Button("Open Privacy Settings") { model.openPrivacySettings() }
-        }
-    }
-}
-
 // MARK: - Main Interface
 struct MainView: View {
     @EnvironmentObject var model: AppModel
@@ -103,9 +58,9 @@ struct MainView: View {
             SidebarView().navigationSplitViewColumnWidth(min: 250, ideal: 280)
         } detail: {
             if model.needsPhotoPermission {
-                WelcomeView()
+                if model.onboardingDismissed { PhotoAccessPromptView() } else { FirstRunView() }
             } else if model.isPhotoPermissionDenied {
-                PermissionDeniedView()
+                PhotoAccessDeniedView()
             } else if let cluster = model.selectedCluster {
                 ClusterDetailView(cluster: cluster).id(cluster.items.map(\.id))
             } else {
@@ -121,7 +76,7 @@ struct MainView: View {
                 Button("AI settings", systemImage: model.hasAPIKey ? "key.fill" : "key") {
                     model.showSettings = true
                 }
-                .help(model.hasAPIKey ? "AI settings — API key saved" : "AI settings — no API key")
+                .help(model.hasAPIKey ? "AI settings — key active for this session" : "AI settings — no API key")
             }
         }
         .alert("Couldn't delete photos", isPresented: Binding(
@@ -312,8 +267,7 @@ struct ClusterDetailView: View {
             }
             .onKeyPress { press in handleKey(press, model: model, cluster: cluster) }
             Divider()
-            Text("← → move · Space zoom · A accept · Return keep · Delete discard")
-                .font(.caption).foregroundStyle(.secondary).padding(Layout.s)
+            KeyboardHintBar()
         }
         .navigationTitle("\(cluster.items.count) photos · \(cluster.dateLabel)")
         .overlay {
@@ -383,7 +337,12 @@ struct JudgePanel: View {
             if case .loading = model.judgeStates[cluster.id] ?? .idle {
                 ProgressView().controlSize(.small)
                 Button("Cancel") { model.cancelJudge() }
+                    .help("Stop this suggestion")
             } else {
+                if !model.hasAPIKey {
+                    Button("Add key…") { model.showSettings = true }
+                        .help("Add a Google AI Studio key for cloud suggestions")
+                }
                 Button(model.verdicts[cluster.id] == nil ? "Suggest" : "Score again", systemImage: "sparkles") {
                     model.judge(cluster: cluster)
                 }
@@ -403,16 +362,19 @@ struct JudgePanel: View {
     @ViewBuilder private var status: some View {
         switch model.judgeStates[cluster.id] ?? .idle {
         case .idle:
-            if model.canSuggest {
-                Text("Choose manually, or ask for a technical comparison.").foregroundStyle(.secondary)
-            } else if model.isScanning {
+            if model.isScanning {
                 Text("Finish or stop scanning before requesting a suggestion.").foregroundStyle(.secondary)
             } else if !model.hasAPIKey {
-                Label("No API key — click the key icon above to add one for AI suggestions.", systemImage: "key.slash")
+                Label("No API key yet. Scanning and manual review work without one.", systemImage: "key.slash")
                     .foregroundStyle(.secondary)
-            } else {
+            } else if model.keyRejected {
+                Label("Google rejected the last key. Paste a valid key in AI settings.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+            } else if !model.cloudAllowed {
                 Label("Cloud suggestions are off — turn them on in AI settings.", systemImage: "sparkles")
                     .foregroundStyle(.secondary)
+            } else {
+                Text("Choose manually, or ask for a technical comparison.").foregroundStyle(.secondary)
             }
         case .loading(let stage, _):
             Text(stage)
@@ -552,37 +514,8 @@ struct AISettingsView: View {
                 .font(.callout).foregroundStyle(.secondary)
             Link("Google API terms", destination: URL(string: "https://ai.google.dev/gemini-api/terms")!)
             Divider()
-            HStack(spacing: 6) {
-                if model.hasAPIKey {
-                    Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
-                    Text("API key saved").fontWeight(.medium)
-                    if let suffix = model.keySuffix {
-                        Text("· ends in \(suffix)").foregroundStyle(.secondary)
-                    }
-                } else {
-                    Image(systemName: "xmark.circle").foregroundStyle(.secondary)
-                    Text("No API key saved").foregroundStyle(.secondary)
-                }
-            }
-            SecureField(model.hasAPIKey ? "Paste a replacement key…" : "Paste API key…", text: $model.apiKeyInput)
-                .textFieldStyle(.roundedBorder)
-            HStack {
-                Button("Save key") {
-                    do { try model.saveAPIKey(model.apiKeyInput); model.apiKeyInput = ""; model.settingsError = nil }
-                    catch { model.settingsError = error.localizedDescription }
-                }
-                .disabled(model.apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if model.hasAPIKey {
-                    Button("Remove key", role: .destructive) {
-                        do { try model.removeAPIKey(); model.settingsError = nil }
-                        catch { model.settingsError = error.localizedDescription }
-                    }
-                }
-                Spacer()
-                Link("Get an API key", destination: URL(string: "https://aistudio.google.com/api-keys")!)
-            }
+            APIKeySection()
             Toggle("Allow sending photo copies to Google when I click Suggest", isOn: $model.cloudAllowed)
-            if let error = model.settingsError { Text(error).foregroundStyle(.red).font(.callout) }
             Text("Scanning and manual review need no key. No app telemetry. The model never marks or deletes photos by itself.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack { Spacer(); Button("Done") { model.showSettings = false }.keyboardShortcut(.defaultAction) }
