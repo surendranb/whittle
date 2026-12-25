@@ -14,7 +14,7 @@ every decision, it just makes them faster.
 [![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](Sources)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-[How it works](#how-it-works) · [Privacy](#privacy) · [Development](#development)
+[Install](#install) · [How it works](#how-it-works) · [Privacy](#privacy) · [Development](#development)
 
 <img src="docs/assets/screenshot.png" width="720" alt="Whittle showing groups of similar photos">
 
@@ -30,6 +30,27 @@ never get around to it, so they pile up, gigabyte by gigabyte.
 
 Whittle finds those similar shots, shows them side by side, and proposes which
 ones are worth keeping. Your only job is agreeing or adjusting.
+
+## Install
+
+**Requirements:** macOS 14 Sonoma or later, Apple Silicon or Intel Mac. No
+Xcode or developer tools are needed to run the app.
+
+Homebrew (once the cask is published):
+
+```bash
+brew install --cask whittle
+```
+
+Or download the latest `Whittle-<version>.zip` from
+[Releases](https://github.com/surendranb/whittle/releases), unzip it, and drag
+`Whittle.app` into Applications. Release builds are signed with a Developer ID,
+notarized by Apple, and stapled, so Gatekeeper opens them normally. You can
+verify a download before opening it:
+
+```bash
+shasum -a 256 Whittle-<version>.zip   # compare with the .sha256 in the release
+```
 
 ## How you use it
 
@@ -78,14 +99,27 @@ Photos library ──PhotoKit──▶ visual grouping (Vision feature-prints)
 
 ## Privacy
 
-- **Scanning and manual review stay entirely on your Mac** and need no key.
-- Cloud suggestions are opt-in: you store a Google AI Studio API key in the
-  **Keychain** and keep the "allow sending photo copies to Google" toggle on.
-  Clicking Suggest sends re-encoded photo copies (up to 1600 px) to Google —
-  no Photos identifiers, filenames, location metadata, or decisions.
-- Use a **paid-tier** API project for personal photos. Google's free-tier
-  terms allow data use to improve its products; paid-tier terms differ.
-- No app telemetry.
+Full policy: [PRIVACY.md](PRIVACY.md).
+
+### What data leaves your Mac
+
+- **Nothing** during scanning, grouping, manual review, or deletion.
+- **On Suggest only**: if you have stored a Google AI Studio API key and left
+  cloud suggestions enabled, clicking Suggest sends re-encoded JPEG copies (at
+  most 1600 px) of that group to Google's Decisions API, with your key in the
+  request header. No originals, filenames, Photos identifiers, location
+  metadata, EXIF, or decisions are sent. Google handles the request under its
+  API terms — use a paid-tier project for personal photos if you do not want
+  free-tier data used to improve its products.
+- **iCloud Photos**: if an original lives only in iCloud, macOS downloads it
+  through PhotoKit so it can be displayed or analysed. That traffic is between
+  you and Apple.
+- **No telemetry**: no analytics, crash reporting, or update checks. The
+  project website is a static Cloudflare Worker with no storage or scripts.
+
+Your API key lives in the macOS Keychain (`WhenUnlockedThisDeviceOnly`), is
+sent only to Google over HTTPS, and is never logged or displayed beyond its
+last four characters.
 
 ## Development
 
@@ -106,22 +140,31 @@ set with yours:
 GEMINI_API_KEY=... python3 eval/judge_eval.py --dir ~/Desktop/my-group --keep 1,4
 ```
 
-Product principles in [PRODUCT.md](PRODUCT.md).
+Product principles in [PRODUCT.md](PRODUCT.md). Release steps are in
+[docs/RELEASING.md](docs/RELEASING.md), and the public website lives in
+`whittle-worker/` (`npm`-free static assets served by a Cloudflare Worker).
 
 ## Roadmap
 
 - Calibrate the redundancy/confidence thresholds on labelled sample sets.
-- Signed & notarized builds.
-- Feedback loops — learn from accept/override decisions.
+- App Sandbox hardening pass.
+- Feedback loops — learn from accept/override decisions (on-device only).
 
 ## Contributing
 
 Issues and PRs welcome — especially real-world reports where the suggested
-keeper set felt wrong (that's eval gold). Keep PRs small and run `./test.sh`.
+keeper set felt wrong (that's eval gold). See [CONTRIBUTING.md](CONTRIBUTING.md),
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md). Keep
+PRs small and run `./test.sh` and `./build.sh`.
 
-## License
+## License and assets
 
-[MIT](LICENSE) © 2026 Surendran Balachandran
+Code is [MIT](LICENSE) © 2026 Surendran Balachandran (BuildItWithAI). The app
+icon, logo, and screenshots in `Resources/` and `docs/assets/` are original
+project assets released under the same MIT license. There are no bundled
+third-party libraries, fonts, or models; the app links only Apple system
+frameworks (SwiftUI, Photos, Vision, Security). The Xcode/SFM system font is
+provided by macOS.
 
 ---
 

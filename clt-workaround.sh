@@ -6,6 +6,7 @@
 # Permanent fix: reinstall the Command Line Tools (needs admin):
 #   sudo rm -rf /Library/Developer/CommandLineTools && xcode-select --install
 set -euo pipefail
+_STALE_MODULEMAP="/Library/Developer/CommandLineTools/usr/include/swift/module.modulemap"
 _OVERLAY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/.build"
 mkdir -p "$_OVERLAY_DIR"
 touch "$_OVERLAY_DIR/empty.modulemap"
@@ -14,7 +15,7 @@ cat > "$_OVERLAY_DIR/clt-overlay.yaml" <<EOF
   "version": 0,
   "roots": [
     {
-      "name": "/Library/Developer/CommandLineTools/usr/include/swift/module.modulemap",
+      "name": "$_STALE_MODULEMAP",
       "type": "file",
       "external-contents": "$_OVERLAY_DIR/empty.modulemap"
     }

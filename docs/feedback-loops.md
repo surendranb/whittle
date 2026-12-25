@@ -1,5 +1,8 @@
 # Feedback loops: learning from accept/override
 
+> **Archived design note (August 2026).** Not implemented in 0.1.0. Any future
+> version must stay on-device and opt-in. Kept for historical context only.
+
 **Status:** designed 2026-08-08, not yet implemented. Build #1 first; everything
 else starves without it.
 
