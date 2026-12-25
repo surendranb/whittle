@@ -18,7 +18,7 @@ struct FirstRunView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Layout.l) {
+            VStack(alignment: .leading, spacing: Layout.m) {
                 VStack(alignment: .leading, spacing: Layout.s) {
                     Label("Whittle", systemImage: "photo.stack")
                         .font(.title3.weight(.semibold))
@@ -32,7 +32,7 @@ struct FirstRunView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                VStack(alignment: .leading, spacing: Layout.m) {
+                VStack(alignment: .leading, spacing: Layout.s) {
                     ForEach(points, id: \.title) { point in
                         HStack(alignment: .firstTextBaseline, spacing: Layout.m) {
                             Image(systemName: point.icon)
@@ -86,11 +86,11 @@ struct FirstRunView: View {
                 }
             }
             .padding(.horizontal, Layout.xl)
-            .padding(.top, 88)
-            .padding(.bottom, Layout.xl)
+            .padding(.top, Layout.xl)
+            .padding(.bottom, Layout.l)
             .frame(maxWidth: 620, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .defaultScrollAnchor(.top)
     }
 }
 

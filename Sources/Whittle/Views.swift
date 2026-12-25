@@ -54,7 +54,7 @@ struct ContentView: View {
 
     var body: some View {
         MainView()
-        .frame(minWidth: 720, minHeight: 520)
+        .frame(minWidth: 1000, minHeight: 640)
         .sheet(isPresented: $model.showSettings) { AISettingsView() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // The user may grant or revoke Photos access in System Settings while we run.
@@ -105,7 +105,6 @@ struct MainView: View {
                 EmptyDetailView()
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Layout.background)
     }
 }
@@ -178,9 +177,7 @@ struct SidebarView: View {
             .frame(maxHeight: .infinity)
             Divider()
             sidebarFooter
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .confirmationDialog("Start a new scan?", isPresented: $model.confirmScan) {
             Button("Clear review decisions and scan", role: .destructive) { model.startScan() }
         } message: {
@@ -231,12 +228,9 @@ struct SidebarView: View {
 
     private var sidebarFooter: some View {
         VStack(alignment: .leading, spacing: Layout.s) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(model.reviewedCount) of \(model.clusters.count) groups reviewed")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-            }
+            Text("\(model.reviewedCount) of \(model.clusters.count) groups reviewed")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             if !model.discardedIDs.isEmpty {
                 Button("Review \(model.discardedIDs.count) discards…", systemImage: "trash") {
                     model.showReview = true
@@ -247,10 +241,8 @@ struct SidebarView: View {
             Text("Scanning stays on this Mac. Suggest sends photo copies to Google.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Layout.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var scanStatus: some View {
