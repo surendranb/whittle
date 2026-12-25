@@ -6,8 +6,7 @@
   [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
   - PATCH: bug fixes, no behavior change to selection logic.
   - MINOR: new features, compatible with existing decisions.
-  - MAJOR: incompatible changes (e.g. preferences, Keychain service, or
-    project file format).
+  - MAJOR: incompatible changes (e.g. preferences or project file format).
 - The bundle build number (`CFBundleVersion`) is the git commit count, unless
   `BUILD_NUMBER` is set. It must always increase.
 - Pre-releases use `-beta.N` / `-rc.N` in the tag and cask only; keep the
@@ -97,8 +96,8 @@ If the custom domain changes, update `routes` in `wrangler.toml`.
 ## App Sandbox status
 
 0.1.x ships outside the Mac App Store with hardened runtime and **no sandbox**
-entitlement: it uses PhotoKit and the Keychain, both already gated by macOS TCC,
-and has no helper tools or broad filesystem access. A future release can enable
+entitlement: it uses PhotoKit, already gated by macOS TCC, and has no helper
+tools or broad filesystem access. A future release can enable
 `com.apple.security.app-sandbox` plus
 `com.apple.security.personal-information.photos-library`; test photo deletion
-and the Keychain migration before switching.
+and saved-key storage before switching.

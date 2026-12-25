@@ -13,7 +13,7 @@ First public release.
 ### Added
 - On-device visual grouping of similar photos with Apple's Vision framework.
 - Optional Google AI Studio ("Gemini Decision 2") suggestions using the user's
-  own API key, stored in the macOS Keychain.
+  own API key, kept only in memory for the current session (not saved to disk).
 - Keyboard-first review flow (accept suggestion, keep, discard, zoom) with
   deletion only after explicit user action and macOS confirmation.
 - Universal macOS 14+ build script, notarization release script and CI.

@@ -117,9 +117,10 @@ Full policy: [PRIVACY.md](PRIVACY.md).
 - **No telemetry**: no analytics, crash reporting, or update checks. The
   project website is a static Cloudflare Worker with no storage or scripts.
 
-Your API key lives in the macOS Keychain (`WhenUnlockedThisDeviceOnly`), is
-sent only to Google over HTTPS, and is never logged or displayed beyond its
-last four characters.
+Your API key is kept only in memory for the current session and is not saved
+to disk. It is sent only to Google over HTTPS, is never logged, and is never
+displayed beyond its last four characters. Saved Keychain storage is planned
+for a later release.
 
 ## Development
 

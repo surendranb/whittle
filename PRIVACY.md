@@ -32,9 +32,10 @@ request logs for security as any web host does.
 
 ## Your API key
 
-Your Google AI Studio API key is stored only in the macOS Keychain on this Mac
-(`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`) and is sent only to Google over
-HTTPS. The app displays at most its last four characters and never logs it.
+Your Google AI Studio API key is kept only in memory for the current session
+and is not saved to disk. It is sent only to Google over HTTPS. The app displays
+at most its last four characters and never logs it. Saved Keychain storage is
+planned for a later release.
 
 ## Your photos and deletions
 
