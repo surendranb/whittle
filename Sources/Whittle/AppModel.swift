@@ -19,7 +19,9 @@ final class AppModel: ObservableObject {
     @Published var customEnd = Date()
     @Published var scanState: ScanState = .idle
     @Published var clusters: [PhotoCluster] = []
-    @Published var selectedClusterID: String?
+    @Published var selectedClusterID: String? {
+        didSet { if oldValue != selectedClusterID { showWhy = false } }
+    }
     @Published var decisions: [String: Decision] = [:]
     @Published var verdicts: [String: DecisionVerdict] = [:]
     @Published var judgeStates: [String: JudgeState] = [:]
@@ -63,6 +65,7 @@ final class AppModel: ObservableObject {
     @Published var showShortcuts = false
     @Published var confirmScan = false
     @Published var showReview = false
+    @Published var showWhy = false
     @Published var focusedIndex = 0
     @Published var zoomed = false
     @Published var gridFocused = false
@@ -219,6 +222,7 @@ final class AppModel: ObservableObject {
         decisions = [:]
         verdicts = [:]
         judgeStates = [:]
+        showWhy = false
         selectedClusterID = nil
 
         let start = scanRange == .custom ? Calendar.current.startOfDay(for: customStart) : scanRange.startDate
@@ -315,6 +319,7 @@ final class AppModel: ObservableObject {
         }
         let token = judgeToken
         judgingClusterID = cluster.id
+        showWhy = false
         verdicts.removeValue(forKey: cluster.id)
         judgeStates[cluster.id] = .loading(stage: "Preparing photos…", startedAt: Date())
         judgeTask = Task {

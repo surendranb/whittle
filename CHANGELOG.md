@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Richer single-pass Decisions rubric: named-defect questions per photo
+  (blur, closed eyes, subject cut off, exposure), pairwise preference and
+  distinctness (every pair for small groups, budgeted priority pairs for large
+  groups), a best-in-group choice shown as a second-opinion chip, and a
+  display-only subjective composition score. All requests stay within the
+  1,000-question limit via a tiered plan.
+- **Why?** panel explaining every keeper and drop: technical scores,
+  subjective composition, named-defect probabilities, redundancy, distinctness,
+  pairwise preference, preference rank and best-of-group probabilities.
+
 ## [0.1.0] - 2026-12-25
 
 First public release.

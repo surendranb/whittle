@@ -59,10 +59,14 @@ shasum -a 256 Whittle-<version>.zip   # compare with the .sha256 in the release
    needs no API key. Similar shots group together regardless of when they
    were taken.
 2. **Suggest** — one click sends that group's photo copies to Google's
-   **Decisions API** (`gemini-decision-2`). The model scores every photo on a
-   fixed technical rubric and every pair for redundancy; Whittle's code then
-   selects a keeper set. There is no required keeper count: redundant weak
-   shots are dropped, distinct moments both survive.
+   **Decisions API** (`gemini-decision-2`). In one request the model scores
+   each photo on a fixed technical rubric, names likely defects, compares every
+   pair for redundancy (and, where the question budget allows, distinctness
+   and pairwise preference), and picks the best single photo; Whittle's code
+   then selects a keeper set. There is no required keeper count: redundant
+   weak shots are dropped, distinct moments both survive. **Why?** shows every
+   score, named defect, pairwise answer and the reason each photo was kept or
+   dropped.
 3. **Decide** — `A` accepts the suggested set (keep it, mark the rest as
    discards). Arrow keys move, Space zooms, ⏎ keeps, ⌫ discards. Uncertain
    results are flagged "keep all for now" instead of forcing a winner.
@@ -76,10 +80,21 @@ The app never marks or deletes anything on its own. The model only proposes.
 ```
 Photos library ──PhotoKit──▶ visual grouping (Vision feature-prints)
                               └─▶ groups (≥2 photos)
-                                   └─▶ Decisions API (gemini-decision-2):
-                                        · 4 rubric scores per photo (0–2):
-                                          focus, exposure, visibility, blinks
-                                        · pairwise redundancy probability
+                                   └─▶ Decisions API (gemini-decision-2),
+                                       one request ≤ 1,000 questions, tiered by
+                                       group size so small groups get everything:
+                                        · 4 technical scores per photo (0–2):
+                                          focus, exposure, visibility, moment
+                                        · 1 subjective composition score
+                                          (display-only)
+                                        · named-defect yes/no per photo:
+                                          blur, closed eyes, subject cut off,
+                                          exposure
+                                        · pairwise redundancy (every pair)
+                                        · pairwise distinctness + preference
+                                          (every pair when the budget fits,
+                                          otherwise the closest burst pairs)
+                                        · best-in-group choice (second opinion)
                                         └─▶ keeper selection in app code:
                                             keep a photo unless confidently
                                             redundant with an already-kept one
@@ -92,8 +107,18 @@ Photos library ──PhotoKit──▶ visual grouping (Vision feature-prints)
   generated text, no parsing of model prose.
 - **Selection is plain code** with explicit thresholds: a photo is dropped
   only when the pair's own interchangeability answer is decisive (probability
-  ≥ 0.75) and an already-kept photo is scored at least as good. Thresholds are
-  experimental product defaults, not calibrated accuracy guarantees.
+  ≥ 0.75) and an already-kept photo's technical scores rank it at least as
+  high. Composition is subjective and never affects the suggestion; named
+  defects, distinctness, preference and best-of-group are evidence shown in
+  **Why?**, not automatic rules (preference only breaks an exact technical
+  score tie). Thresholds are experimental product defaults, not calibrated
+  accuracy guarantees.
+- **Tiered question budget** — the Decisions API accepts up to 1,000
+  questions per request. Groups up to 23 photos get every question type for
+  every pair; larger groups keep all-pair redundancy, the technical scores and
+  best-in-group, then fill the remaining budget in a fixed order (pairwise
+  preference, named defects, distinctness, composition) so no request exceeds
+  the limit.
 - The rubric is fixed. It does not prefer smiles, camera-facing poses, or any
   particular taste — only technical usability and distinct content.
 

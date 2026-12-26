@@ -368,6 +368,7 @@ struct ClusterDetailView: View {
                             isSuggested: model.verdicts[cluster.id].map {
                                 $0.reviewReason == nil && $0.keepIndices.contains(index)
                             } ?? false,
+                            isBestInGroup: model.verdicts[cluster.id]?.bestInGroup?.topIndex == index,
                             isFocused: model.focusedIndex == index
                         ) {
                             model.focusedIndex = index
@@ -489,7 +490,7 @@ struct JudgePanel: View {
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
             if model.verdicts[cluster.id] != nil {
-                Text("Model estimates · four equally weighted criteria, 0–2 each · experimental cutoffs")
+                Text("Model estimates · technical scores rank photos · composition is subjective · experimental cutoffs")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -519,6 +520,12 @@ struct JudgePanel: View {
                 .buttonStyle(.bordered)
                 .disabled(!model.canSuggest)
                 .help("Send this group's photo copies to Google for rubric scoring")
+                if model.verdicts[cluster.id] != nil {
+                    Button("Why?", systemImage: "questionmark.circle") { model.showWhy = true }
+                        .buttonStyle(.bordered)
+                        .popover(isPresented: $model.showWhy, arrowEdge: .bottom) { WhyPanel(cluster: cluster) }
+                        .help("Show every score, named defect, pairwise answer and why each photo was kept or dropped")
+                }
                 if let verdict = model.verdicts[cluster.id], verdict.reviewReason == nil {
                     Button("Accept set", systemImage: "checkmark") { model.acceptSuggestion(cluster: cluster) }
                         .buttonStyle(.borderedProminent)
@@ -578,6 +585,7 @@ struct PhotoCard: View {
     let index: Int
     let assessment: PhotoAssessment?
     let isSuggested: Bool
+    let isBestInGroup: Bool
     let isFocused: Bool
     let zoom: () -> Void
 
@@ -613,14 +621,27 @@ struct PhotoCard: View {
                 .frame(width: 26, height: 26)
                 .background(.black.opacity(0.62), in: Circle())
                 .accessibilityLabel("Photo \(index + 1)")
-            if isSuggested {
-                Label("Suggested", systemImage: "sparkles")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Layout.accentInk)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Layout.accent, in: Capsule())
-                    .accessibilityLabel("Suggested keeper")
+            if isSuggested || isBestInGroup {
+                VStack(alignment: .leading, spacing: Layout.xs) {
+                    if isSuggested {
+                        Label("Suggested", systemImage: "sparkles")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Layout.accentInk)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Layout.accent, in: Capsule())
+                            .accessibilityLabel("Suggested keeper")
+                    }
+                    if isBestInGroup {
+                        Label("Best of group", systemImage: "crown.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.white.opacity(0.92), in: Capsule())
+                            .accessibilityLabel("Best of group, second opinion")
+                    }
+                }
             }
             Spacer(minLength: Layout.xs)
             Button(action: zoom) {
@@ -646,6 +667,17 @@ struct PhotoCard: View {
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Model rubric: \(assessment.summary)")
+                if !assessment.likelyDefects.isEmpty {
+                    Text("Likely: " + assessment.likelyDefects.prefix(2).map {
+                        "\($0.defect.title.lowercased()) \(Int(($0.probability * 100).rounded()))%"
+                    }.joined(separator: " · "))
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.92))
+                    .lineLimit(1)
+                    .accessibilityLabel("Likely named defect: " + assessment.likelyDefects.prefix(2).map {
+                        "\($0.defect.title) \(Int(($0.probability * 100).rounded())) percent"
+                    }.joined(separator: ", "))
+                }
             }
             HStack(spacing: Layout.xs) {
                 if decision != .undecided {
