@@ -26,11 +26,11 @@ every decision, it just makes them faster.
 
 ## Screenshots
 
-| Reason chips and keeper set | Why? — the evidence panel |
-|---|---|
-| <img src="docs/assets/screenshot.png" width="420"> | <img src="docs/assets/why-panel.png" width="420"> |
-| **How decisions are made** | **At the minimum window size** |
-| <img src="docs/assets/how-decisions-are-made.png" width="420"> | <img src="docs/assets/screenshot-min.png" width="420"> |
+<img src="docs/assets/screenshot.png" width="780" alt="Whittle: a group of four similar photos with the suggested keeper, reason chips, best-of-group badge and verdict">
+
+<img src="docs/assets/why-panel.png" width="640" alt="The Why? panel: scores, named defects, redundancy and pairwise evidence behind the suggestion">
+
+<img src="docs/assets/how-decisions-are-made.png" width="640" alt="How decisions are made: the in-app explanation of criteria, sent data and keeper selection">
 
 ## The problem
 
