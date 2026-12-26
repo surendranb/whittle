@@ -26,23 +26,23 @@ public enum DecisionExplainer {
         ),
         Section(
             id: "scores",
-            title: "Four scores per photo",
+            title: "Scores and named defects per photo",
             body: """
-                The model rates each photo from 0 to 2 on \(RubricCriterion.allCases.map(\.title).joined(separator: ", ")). 0 means a clear defect makes the photo difficult to use; 1 means a visible but moderate defect; 2 means no meaningful defect is visible. A photo's quality is the average of its four scores. Blink scoring (Moment) uses the top level for scenes without people or where closed eyes are intentional.
+                The model rates each photo from 0 to 2 on four technical criteria: \(RubricCriterion.technical.map(\.title).joined(separator: ", ")). 0 means a clear defect makes the photo difficult to use; 1 means a visible but moderate defect; 2 means no meaningful defect is visible. A photo's technical quality is the average of those four scores. It also rates \(RubricCriterion.composition.title.lowercased()) subjectively and answers named-defect yes/no questions per photo (blur, closed eyes, subject cut off, exposure) where the question budget allows. Composition is display-only and never affects the suggestion.
                 """
         ),
         Section(
             id: "redundancy",
-            title: "Redundancy for every pair",
+            title: "Pairwise answers and best of group",
             body: """
-                For each pair, the model answers a separate question: are the two photos interchangeable records of the same worthwhile moment? Its answer is a probability from 0 to 1; higher means more interchangeable. Technical defects are ignored in this question — quality is scored separately.
+                For every pair the model answers whether the two photos are interchangeable records of the same worthwhile moment (a probability from 0 to 1; higher means more interchangeable). When the question budget allows, it also answers whether each pair shows different worthwhile moments (distinctness), which photo is the stronger record of the moment (pairwise preference), and which single photo is the best record of the group. The Decisions API accepts up to \(DecisionRubric.maxQuestions) questions per request, so small groups get every question for every pair; larger groups keep all-pair redundancy, the scores and best-of-group, then fill the remaining budget by priority.
                 """
         ),
         Section(
             id: "selection",
             title: "How keepers are chosen",
             body: """
-                Whittle sorts the group from highest to lowest quality, keeping the original order on ties. It walks that list and keeps a photo unless an already-kept photo is both at least as good and at least \(redundancyPercent)% likely to be interchangeable with it. There is no required keeper count: near-duplicates are dropped and distinct moments survive, even lower-quality ones. If every photo survives, the group is flagged “No confident reductions” and left for manual review.
+                Whittle sorts the group from highest to lowest technical quality; pairwise preference only breaks an exact tie, and the original order breaks further ties. It walks that list and keeps a photo unless an already-kept photo is both at least as good and at least \(redundancyPercent)% likely to be interchangeable with it. There is no required keeper count: near-duplicates are dropped and distinct moments survive, even lower-quality ones. If every photo survives, the group is flagged “No confident reductions” and left for manual review. Named defects, distinctness, preference and best-of-group are shown in the Why? panel as evidence, not automatic rules.
                 """
         ),
         Section(
