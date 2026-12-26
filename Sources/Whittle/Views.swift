@@ -365,7 +365,9 @@ struct ClusterDetailView: View {
                         PhotoCard(
                             item: item, index: index,
                             assessment: model.verdicts[cluster.id]?.photos[index],
-                            isSuggested: model.verdicts[cluster.id]?.keepIndices.contains(index) == true,
+                            isSuggested: model.verdicts[cluster.id].map {
+                                $0.reviewReason == nil && $0.keepIndices.contains(index)
+                            } ?? false,
                             isFocused: model.focusedIndex == index
                         ) {
                             model.focusedIndex = index

@@ -39,10 +39,6 @@ public struct PhotoAssessment {
         RubricCriterion.allCases.reduce(0) { $0 + scores[$1.rawValue]!.score } / 8
     }
 
-    public var confidence: Double {
-        scores.values.map(\.confidence).min() ?? 0
-    }
-
     public var summary: String {
         RubricCriterion.allCases.map {
             "\($0.title) \(String(format: "%.1f", scores[$0.rawValue]!.score))/2"
@@ -89,8 +85,11 @@ public enum DecisionRubric {
     public static let maxPhotos = 40
 
     // These are conservative product defaults, not empirically calibrated accuracy guarantees.
-    static let minimumConfidence = 0.75
-    static let minimumRedundancy = 0.9
+    // The redundancy answer carries its own confidence (max(p, 1 - p)), so a probability
+    // threshold on that answer is already a confidence threshold. Score-question confidence
+    // is not usable here: it routinely sits at 0.4–0.6 for ordinary criteria and would block
+    // every reduction on burst shots.
+    static let minimumRedundancy = 0.75
 
     static func request(jpegs: [Data]) throws -> Data {
         guard (2...maxPhotos).contains(jpegs.count), jpegs.allSatisfy({ !$0.isEmpty }) else {
@@ -204,10 +203,9 @@ public enum DecisionRubric {
         }
         var keep: [Int] = []
         for index in ranked {
-            // Only drop a photo when both it and a kept photo are confidently scored and clearly redundant.
-            let redundant = photos[index].confidence >= minimumConfidence && keep.contains { kept in
-                photos[kept].confidence >= minimumConfidence &&
-                    redundancy[pairKey(index, kept)]! >= minimumRedundancy
+            // Drop a photo only when a clearly interchangeable, already-kept photo is at least as good.
+            let redundant = keep.contains { kept in
+                redundancy[pairKey(index, kept)]! >= minimumRedundancy
             }
             if !redundant { keep.append(index) }
         }

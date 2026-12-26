@@ -76,8 +76,9 @@ func verdictJSON(
         for (criterionIndex, level) in perPhoto.enumerated() {
             let criterion = RubricCriterion.allCases[criterionIndex]
             let confidence = photoConfidences?[index] ?? 0.95
-            // Minimal valid distribution consistent with the expected score.
-            let probabilities = ["0": level == 0 ? 1.0 : 0.0, "1": level == 1 ? 1.0 : 0.0, "2": level == 2 ? 1.0 : 0.0]
+            let p0 = max(0, 1 - level)
+            let p2 = max(0, level - 1)
+            let probabilities = ["0": p0, "1": max(0, 1 - p0 - p2), "2": p2]
             answers[DecisionRubric.key(index, criterion)] = [
                 "type": "score", "score": level, "confidence": confidence,
                 "probabilities": probabilities
@@ -127,17 +128,53 @@ do {
 }
 
 do {
-    // Low-confidence photo must not be dropped even when redundant.
+    // Burst of near-identical shots, one visibly blurred. Scores and confidences are taken
+    // from a real Decisions API reply: score confidences sit around 0.42–0.62 and must not
+    // stop the confident redundancy answer from reducing the group.
     let data = verdictJSON(
-        scores: [[2, 2, 2, 2], [2, 2, 2, 2], [2, 2, 2, 2]],
-        pairProbabilities: [0.95, 0.05, 0.05],
-        photoConfidences: [0.95, 0.5, 0.95]
+        scores: [
+            [0.09, 0.46, 0.50, 1.96],
+            [1.86, 1.72, 1.27, 1.99],
+            [1.86, 1.75, 1.31, 1.98],
+            [1.78, 1.54, 1.12, 1.99],
+            [1.89, 1.74, 1.26, 1.99]
+        ],
+        pairProbabilities: [0.917, 0.912, 0.866, 0.024, 0.908, 0.469, 0.007, 0.378, 0.007, 0.009],
+        photoConfidences: [0.42, 0.47, 0.46, 0.45, 0.46]
     )
-    let verdict = try DecisionRubric.verdict(from: data, photoCount: 3)
-    expectEqual(verdict.keepIndices, [0, 1, 2], "uncertain photo stays")
+    let verdict = try DecisionRubric.verdict(from: data, photoCount: 5)
+    expectEqual(verdict.keepIndices, [2, 3, 4], "burst shots reduce despite low score confidence")
+    expectEqual(verdict.reviewReason, nil, "burst reduction needs no review reason")
 } catch {
     failures += 1
-    print("FAIL uncertain stays: \(error)")
+    print("FAIL burst reduction: \(error)")
+}
+
+do {
+    // Same scores, but redundancy answers are only borderline: no reduction.
+    let data = verdictJSON(
+        scores: [[2, 2, 2, 2], [2, 2, 2, 2], [2, 2, 2, 2]],
+        pairProbabilities: [0.6, 0.05, 0.05]
+    )
+    let verdict = try DecisionRubric.verdict(from: data, photoCount: 3)
+    expectEqual(verdict.keepIndices, [0, 1, 2], "borderline redundancy keeps every photo")
+    expectEqual(verdict.reviewReason != nil, true, "borderline group asks for manual review")
+} catch {
+    failures += 1
+    print("FAIL borderline redundancy: \(error)")
+}
+
+do {
+    // Four interchangeable frames: only the best-scored one survives.
+    let data = verdictJSON(
+        scores: [[1, 1, 1, 1], [2, 2, 2, 2], [1, 1, 1, 1], [1, 1, 1, 1]],
+        pairProbabilities: [0.9, 0.9, 0.9, 0.9, 0.9, 0.9]
+    )
+    let verdict = try DecisionRubric.verdict(from: data, photoCount: 4)
+    expectEqual(verdict.keepIndices, [1], "identical burst keeps only the best shot")
+} catch {
+    failures += 1
+    print("FAIL identical burst: \(error)")
 }
 
 do {

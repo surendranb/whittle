@@ -90,10 +90,10 @@ Photos library ──PhotoKit──▶ visual grouping (Vision feature-prints)
 - **Grouping is deterministic and native** — no model involved, works offline.
 - **One typed decision request per group** — calibrated probabilities, zero
   generated text, no parsing of model prose.
-- **Selection is plain code** with explicit thresholds: photos are dropped
-  only when both copies of the pair are confidently scored and clearly
-  interchangeable. Thresholds are experimental product defaults, not
-  calibrated accuracy guarantees.
+- **Selection is plain code** with explicit thresholds: a photo is dropped
+  only when the pair's own interchangeability answer is decisive (probability
+  ≥ 0.75) and an already-kept photo is scored at least as good. Thresholds are
+  experimental product defaults, not calibrated accuracy guarantees.
 - The rubric is fixed. It does not prefer smiles, camera-facing poses, or any
   particular taste — only technical usability and distinct content.
 
