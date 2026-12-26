@@ -13,14 +13,24 @@ every decision, it just makes them faster.
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)](https://github.com/surendranb/whittle/releases)
 [![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](Sources)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/surendranb/whittle?label=release)](https://github.com/surendranb/whittle/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/surendranb/whittle/total)](https://github.com/surendranb/whittle/releases/latest)
 
-[Install](#install) · [How it works](#how-it-works) · [Privacy](#privacy) · [Development](#development)
+[**Download 0.2.0**](https://github.com/surendranb/whittle/releases/latest) · [Install](#install) · [How it works](#how-it-works) · [Privacy](#privacy) · [Development](#development)
 
-<img src="docs/assets/screenshot.png" width="720" alt="Whittle showing groups of similar photos">
+<img src="docs/assets/screenshot.png" width="820" alt="Whittle showing a group of similar photos with keeper suggestions and reason chips">
 
 </div>
 
 ---
+
+## Screenshots
+
+| Reason chips and keeper set | Why? — the evidence panel |
+|---|---|
+| <img src="docs/assets/screenshot.png" width="420"> | <img src="docs/assets/why-panel.png" width="420"> |
+| **How decisions are made** | **At the minimum window size** |
+| <img src="docs/assets/how-decisions-are-made.png" width="420"> | <img src="docs/assets/screenshot-min.png" width="420"> |
 
 ## The problem
 
