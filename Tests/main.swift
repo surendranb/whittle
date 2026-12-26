@@ -195,5 +195,18 @@ expectEqual(
     "single-photo verdict is rejected"
 )
 
+// MARK: - DecisionExplainer
+
+do {
+    let copy = DecisionExplainer.sections.map { "\($0.title)\n\($0.body)" }.joined(separator: "\n")
+    expectEqual(DecisionExplainer.redundancyPercent, 75, "explainer redundancy percent matches rubric")
+    expectEqual(copy.contains("75%"), true, "explainer states the live redundancy threshold")
+    expectEqual(copy.contains("2–\(DecisionRubric.maxPhotos)"), true, "explainer states the group size range")
+    expectEqual(copy.contains("\(DecisionRubric.imageDimension)"), true, "explainer states the image size cap")
+    for criterion in RubricCriterion.allCases {
+        expectEqual(copy.contains(criterion.title), true, "explainer names \(criterion.title) criterion")
+    }
+}
+
 print(failures == 0 ? "ALL TESTS PASSED" : "\(failures) TEST(S) FAILED")
 exit(failures == 0 ? 0 : 1)

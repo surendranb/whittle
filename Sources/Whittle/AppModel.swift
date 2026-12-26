@@ -61,6 +61,7 @@ final class AppModel: ObservableObject {
         didSet { if showSettings { refreshSavedKeyStatus() } }
     }
     @Published var showShortcuts = false
+    @Published var showDecisionsGuide = false
     @Published var confirmScan = false
     @Published var showReview = false
     @Published var focusedIndex = 0
