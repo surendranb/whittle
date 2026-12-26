@@ -781,20 +781,25 @@ struct AssetThumbnail: View {
     let maxDimension: CGFloat
     var fit = false
 
+    /// Key the cache by requested resolution too, so a small sidebar or
+    /// review thumbnail for the same photo cannot satisfy a full card request
+    /// (which left the first card of every group upscaled and blurry).
+    private var cacheKey: String { "\(assetID)#\(Int(maxDimension.rounded()))" }
+
     var body: some View {
         Group {
-            if let image = model.thumbnailImages[assetID] {
+            if let image = model.thumbnailImages[cacheKey] {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: fit ? .fit : .fill)
             } else {
                 ZStack { Rectangle().fill(.quaternary); ProgressView().controlSize(.small) }
             }
         }
-        .task(id: assetID) {
-            guard model.thumbnailImages[assetID] == nil else { return }
+        .task(id: cacheKey) {
+            guard model.thumbnailImages[cacheKey] == nil else { return }
             guard let asset = PhotoLibraryService.fetchAssets(withIdentifiers: [assetID]).first else { return }
             let loaded = await PhotoLibraryService.loadImage(for: asset, maxDimension: maxDimension * 2)
             guard !Task.isCancelled else { return }
-            model.thumbnailImages[assetID] = loaded
+            model.thumbnailImages[cacheKey] = loaded
         }
     }
 }
