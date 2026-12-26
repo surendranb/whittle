@@ -43,8 +43,8 @@ brew install --cask whittle
 ```
 
 Or [**download the latest release**](https://github.com/surendranb/whittle/releases/latest)
-(`Whittle-0.2.0.zip`, universal Apple Silicon + Intel), unzip it, and drag
-`Whittle.app` into Applications. This release is ad-hoc signed and not yet
+(`Whittle-0.2.0.dmg` or `Whittle-0.2.0.zip`, universal Apple Silicon + Intel). Open the DMG and drag
+`Whittle.app` into Applications (or unzip the zip). This release is ad-hoc signed and not yet
 notarized (no Developer ID certificate yet), so on first launch use
 right-click → **Open**, or allow it in System Settings → Privacy & Security →
 **Open Anyway**. You can verify a download before opening it:
