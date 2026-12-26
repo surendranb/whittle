@@ -130,9 +130,8 @@ struct WhyPanel: View {
             .sorted { $0.p > $1.p }
         if let dropper = droppers.first {
             var note = "The suggestion leaves this photo out because it is \(percent(dropper.p)) interchangeable with kept Photo \(dropper.index + 1)."
-            if let pref = verdict.preferred(best.topIndex, dropper.index), let p = verdict.preference(dropper.index, best.topIndex) {
+            if let pref = verdict.preferred(best.topIndex, dropper.index) {
                 note += " On the pair, the model prefers Photo \(pref.index + 1) (\(percent(pref.probability)))."
-                _ = p
             }
             return note
         }
