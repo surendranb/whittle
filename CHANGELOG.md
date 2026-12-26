@@ -8,11 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 - Richer single-pass Decisions rubric: named-defect questions per photo
-  (blur, closed eyes, subject cut off, exposure), pairwise preference and
+  (motion blur, missed focus, blown highlights, crushed shadows, subject
+  cropped, subject obstructed, closed eyes), pairwise preference and
   distinctness (every pair for small groups, budgeted priority pairs for large
   groups), a best-in-group choice shown as a second-opinion chip, and a
   display-only subjective composition score. All requests stay within the
   1,000-question limit via a tiered plan.
+- Card captions now carry plain-language reason chips (“Same moment as
+  Photo 2”, “Motion blur”, “Distinct from Photo 3”, “Sharpest”) instead of the
+  raw rubric numbers.
 - **Why?** panel explaining every keeper and drop: technical scores,
   subjective composition, named-defect probabilities, redundancy, distinctness,
   pairwise preference, preference rank and best-of-group probabilities.

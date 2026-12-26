@@ -91,27 +91,36 @@ TECHNICAL = [c for c in CRITERIA if not c[4]]
 
 # key, title, question phrase, true description, false description
 DEFECTS = [
-    ("blur", "Blur",
-     "an accidental blur defect: motion blur or missed focus on the main subject "
-     "(do not count intentional background blur)",
-     "Yes: accidental motion blur or missed focus visibly affects the main subject.",
-     "No: the main subject is free of accidental blur and missed focus."),
+    ("motionBlur", "Motion blur",
+     "unintended motion blur on the main subject (do not count intentional background blur)",
+     "Yes: unintended motion blur visibly affects the main subject.",
+     "No: the main subject is free of unintended motion blur."),
+    ("missedFocus", "Missed focus",
+     "missed focus or softness on the main subject (do not count intentional background blur)",
+     "Yes: the main subject is visibly out of focus or soft.",
+     "No: the main subject is focused and sufficiently sharp."),
+    ("blownHighlights", "Blown highlights",
+     "blown highlights that lose important main-subject detail",
+     "Yes: blown highlights visibly lose important main-subject detail.",
+     "No: important main-subject highlight detail is preserved."),
+    ("crushedShadows", "Crushed shadows",
+     "crushed shadows that lose important main-subject detail (do not count a darker or brighter look alone)",
+     "Yes: crushed shadows visibly lose important main-subject detail.",
+     "No: important main-subject shadow detail is preserved."),
+    ("cropped", "Subject cropped",
+     "important parts of the main subject accidentally cropped by the frame",
+     "Yes: important parts of the main subject are visibly cut off by the frame.",
+     "No: important parts of the main subject are inside the frame."),
+    ("obstructed", "Subject obstructed",
+     "an accidental obstruction blocking the main subject",
+     "Yes: something visibly blocks part of the main subject.",
+     "No: the main subject is not accidentally obstructed."),
     ("blink", "Closed eyes",
      "an unintended blink or closed eyes in a posed, eyes-open photo (do not count "
      "scenes without people, intentional closed eyes, or candid moments where closed "
      "eyes are appropriate)",
      "Yes: an unintended blink or closed eyes visibly affect the photo.",
      "No: there is no unintended blink or closed eyes."),
-    ("obstruction", "Subject cut off",
-     "an accidental visibility defect: the main subject is obstructed or important "
-     "parts are accidentally cropped",
-     "Yes: the main subject is visibly obstructed or accidentally cropped.",
-     "No: the main subject is clearly visible and not accidentally cropped."),
-    ("exposure", "Exposure",
-     "an exposure defect: important main-subject detail is lost in blown highlights "
-     "or crushed shadows (do not count a brighter look alone)",
-     "Yes: important main-subject detail is visibly lost in highlights or shadows.",
-     "No: important main-subject highlight and shadow detail is preserved."),
 ]
 
 

@@ -44,11 +44,12 @@ do {
     let plan = DecisionRubric.plan(photoCount: 3)
     expectEqual(plan.criteria.count, 5, "small group asks all five score criteria")
     expectEqual(plan.defects.count, NamedDefect.allCases.count, "small group asks every named defect")
+    expectEqual(NamedDefect.allCases.count, 7, "named defect set has seven questions")
     expectEqual(plan.redundancyPairs.count, 3, "small group asks every pair for redundancy")
     expectEqual(plan.preferencePairs.count, 3, "small group asks pairwise preference for every pair")
     expectEqual(plan.distinctnessPairs.count, 3, "small group asks distinctness for every pair")
     expectEqual(plan.asksBestInGroup, true, "small group asks best-in-group")
-    expectEqual(plan.questionCount, 37, "small group question count")
+    expectEqual(plan.questionCount, 46, "small group question count")
 } catch {
     failures += 1
 }
@@ -63,7 +64,7 @@ do {
         if plan.questionCount > DecisionRubric.maxQuestions { budgetOK = false }
         if plan.redundancyPairs.count != pairs { coreOK = false }
         if plan.photoCount != n || !plan.asksBestInGroup { coreOK = false }
-        if n <= 23 {
+        if n <= 22 {
             if plan.criteria.count != 5 || plan.defects.count != NamedDefect.allCases.count
                 || plan.preferencePairs.count != pairs || plan.distinctnessPairs.count != pairs {
                 fullSmallOK = false
@@ -72,7 +73,7 @@ do {
     }
     expectEqual(budgetOK, true, "question plan stays within 1000 questions for every group size")
     expectEqual(coreOK, true, "every group gets all-pair redundancy and best-in-group")
-    expectEqual(fullSmallOK, true, "groups up to 23 photos get every lever")
+    expectEqual(fullSmallOK, true, "groups up to 22 photos get every lever")
 } catch {
     failures += 1
 }
@@ -172,7 +173,8 @@ func verdictJSON(
             ]
         }
         for (defectIndex, defect) in plan.defects.enumerated() {
-            let probability = defects?[index][defectIndex] ?? 0.05
+            let provided = defects.flatMap { $0.indices.contains(index) ? $0[index] : nil }
+            let probability = provided.flatMap { $0.indices.contains(defectIndex) ? $0[defectIndex] : nil } ?? 0.05
             answers[DecisionRubric.defectKey(index, defect)] = [
                 "type": "noul", "noul": probability,
                 "confidence": max(probability, 1 - probability)
@@ -334,10 +336,16 @@ do {
     let verdict = try DecisionRubric.verdict(from: data, photoCount: 2)
     expectEqual(verdict.keepIndices, [0], "composition does not change technical selection")
     expectEqual(verdict.photos[0].compositionScore, 0.1, "composition score is kept for display")
-    expectEqual(verdict.photos[0].likelyDefects.first?.defect.rawValue, "blur", "named defect parsed for photo 1")
-    expectEqual(verdict.photos[1].likelyDefects.first?.defect.rawValue, "blink", "named defect parsed for photo 2")
+    expectEqual(verdict.photos[0].likelyDefects.first?.defect.rawValue, "motionBlur", "named defect parsed for photo 1")
+    expectEqual(verdict.photos[1].likelyDefects.first?.defect.rawValue, "missedFocus", "named defect parsed for photo 2")
     expectEqual(verdict.bestInGroup?.topIndex, 1, "best-in-group second opinion parsed")
     expectEqual(abs((verdict.distinctness(0, 1) ?? 0) - 0.08) < 0.0001, true, "distinctness answer parsed")
+    let keepChips = verdict.reasonChips(for: 0).map(\.text)
+    expectEqual(keepChips.contains("Motion blur"), true, "keeper card chip names the likely defect")
+    expectEqual(keepChips.contains("Sharpest"), true, "keeper card chip names a quality distinction")
+    let dropChips = verdict.reasonChips(for: 1).map(\.text)
+    expectEqual(dropChips.contains("Same moment as Photo 1"), true, "dropped card chip names the duplicate")
+    expectEqual(dropChips.contains("Missed focus"), true, "dropped card chip names its defect")
 } catch {
     failures += 1
     print("FAIL composition/defects/best-in-group: \(error)")

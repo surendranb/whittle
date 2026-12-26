@@ -365,7 +365,7 @@ struct ClusterDetailView: View {
                     ForEach(Array(cluster.items.enumerated()), id: \.element.id) { index, item in
                         PhotoCard(
                             item: item, index: index,
-                            assessment: model.verdicts[cluster.id]?.photos[index],
+                            chips: model.verdicts[cluster.id]?.reasonChips(for: index) ?? [],
                             isSuggested: model.verdicts[cluster.id].map {
                                 $0.reviewReason == nil && $0.keepIndices.contains(index)
                             } ?? false,
@@ -584,7 +584,7 @@ struct PhotoCard: View {
     @EnvironmentObject var model: AppModel
     let item: PhotoItem
     let index: Int
-    let assessment: PhotoAssessment?
+    let chips: [ReasonChip]
     let isSuggested: Bool
     let isBestInGroup: Bool
     let isFocused: Bool
@@ -661,24 +661,14 @@ struct PhotoCard: View {
 
     private var captionScrim: some View {
         VStack(alignment: .leading, spacing: Layout.s) {
-            if let assessment {
-                Text(assessment.summary)
-                    .font(.caption)
-                    .foregroundStyle(.white)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("Model rubric: \(assessment.summary)")
-                if !assessment.likelyDefects.isEmpty {
-                    Text("Likely: " + assessment.likelyDefects.prefix(2).map {
-                        "\($0.defect.title.lowercased()) \(Int(($0.probability * 100).rounded()))%"
-                    }.joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.92))
-                    .lineLimit(1)
-                    .accessibilityLabel("Likely named defect: " + assessment.likelyDefects.prefix(2).map {
-                        "\($0.defect.title) \(Int(($0.probability * 100).rounded())) percent"
-                    }.joined(separator: ", "))
+            if !chips.isEmpty {
+                ChipFlowLayout(spacing: 4) {
+                    ForEach(chips) { chip in
+                        reasonChip(chip)
+                    }
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Model reasons: " + chips.map(\.text).joined(separator: ", "))
             }
             HStack(spacing: Layout.xs) {
                 if decision != .undecided {
@@ -710,6 +700,28 @@ struct PhotoCard: View {
                 .init(color: Layout.scrim, location: 1)
             ], startPoint: .top, endPoint: .bottom)
         }
+    }
+
+    private func reasonChip(_ chip: ReasonChip) -> some View {
+        HStack(spacing: 4) {
+            if chip.tone == .warning {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Color.orange)
+            } else if chip.tone == .positive {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Layout.keepText)
+            }
+            Text(chip.text)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(.black.opacity(0.58), in: Capsule())
+        .overlay { Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 1) }
     }
 
     private func decisionButton(_ title: String, systemImage: String, active: Bool, tint: Color,
@@ -838,6 +850,50 @@ struct AssetThumbnail: View {
             let loaded = await PhotoLibraryService.loadImage(for: asset, maxDimension: maxDimension * 2)
             guard !Task.isCancelled else { return }
             model.thumbnailImages[cacheKey] = loaded
+        }
+    }
+}
+
+
+// MARK: - Wrapping chip layout for card captions
+
+struct ChipFlowLayout: SwiftUI.Layout {
+    var spacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: SwiftUI.Layout.Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var usedWidth: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > maxWidth {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            x += size.width + spacing
+            usedWidth = max(usedWidth, x - spacing)
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: min(usedWidth, maxWidth.isFinite ? maxWidth : usedWidth), height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: SwiftUI.Layout.Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
         }
     }
 }

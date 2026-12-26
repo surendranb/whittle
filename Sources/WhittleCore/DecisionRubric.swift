@@ -74,45 +74,60 @@ public enum RubricCriterion: String, CaseIterable {
 /// yes/no question so the Why panel can name the defect instead of only
 /// showing a rubric number.
 public enum NamedDefect: String, CaseIterable {
-    case blur, blink, obstruction, exposure
+    case motionBlur, missedFocus, blownHighlights, crushedShadows, cropped, obstructed, blink
 
     public var title: String {
         switch self {
-        case .blur: return "Blur"
+        case .motionBlur: return "Motion blur"
+        case .missedFocus: return "Missed focus"
+        case .blownHighlights: return "Blown highlights"
+        case .crushedShadows: return "Crushed shadows"
+        case .cropped: return "Subject cropped"
+        case .obstructed: return "Subject obstructed"
         case .blink: return "Closed eyes"
-        case .obstruction: return "Subject cut off"
-        case .exposure: return "Exposure"
         }
     }
 
     var questionPhrase: String {
         switch self {
-        case .blur:
-            return "an accidental blur defect: motion blur or missed focus on the main subject (do not count intentional background blur)"
+        case .motionBlur:
+            return "unintended motion blur on the main subject (do not count intentional background blur)"
+        case .missedFocus:
+            return "missed focus or softness on the main subject (do not count intentional background blur)"
+        case .blownHighlights:
+            return "blown highlights that lose important main-subject detail"
+        case .crushedShadows:
+            return "crushed shadows that lose important main-subject detail (do not count a darker or brighter look alone)"
+        case .cropped:
+            return "important parts of the main subject accidentally cropped by the frame"
+        case .obstructed:
+            return "an accidental obstruction blocking the main subject"
         case .blink:
             return "an unintended blink or closed eyes in a posed, eyes-open photo (do not count scenes without people, intentional closed eyes, or candid moments where closed eyes are appropriate)"
-        case .obstruction:
-            return "an accidental visibility defect: the main subject is obstructed or important parts are accidentally cropped"
-        case .exposure:
-            return "an exposure defect: important main-subject detail is lost in blown highlights or crushed shadows (do not count a brighter look alone)"
         }
     }
 
     var trueDescription: String {
         switch self {
-        case .blur: return "Yes: accidental motion blur or missed focus visibly affects the main subject."
+        case .motionBlur: return "Yes: unintended motion blur visibly affects the main subject."
+        case .missedFocus: return "Yes: the main subject is visibly out of focus or soft."
+        case .blownHighlights: return "Yes: blown highlights visibly lose important main-subject detail."
+        case .crushedShadows: return "Yes: crushed shadows visibly lose important main-subject detail."
+        case .cropped: return "Yes: important parts of the main subject are visibly cut off by the frame."
+        case .obstructed: return "Yes: something visibly blocks part of the main subject."
         case .blink: return "Yes: an unintended blink or closed eyes visibly affect the photo."
-        case .obstruction: return "Yes: the main subject is visibly obstructed or accidentally cropped."
-        case .exposure: return "Yes: important main-subject detail is visibly lost in highlights or shadows."
         }
     }
 
     var falseDescription: String {
         switch self {
-        case .blur: return "No: the main subject is free of accidental blur and missed focus."
+        case .motionBlur: return "No: the main subject is free of unintended motion blur."
+        case .missedFocus: return "No: the main subject is focused and sufficiently sharp."
+        case .blownHighlights: return "No: important main-subject highlight detail is preserved."
+        case .crushedShadows: return "No: important main-subject shadow detail is preserved."
+        case .cropped: return "No: important parts of the main subject are inside the frame."
+        case .obstructed: return "No: the main subject is not accidentally obstructed."
         case .blink: return "No: there is no unintended blink or closed eyes."
-        case .obstruction: return "No: the main subject is clearly visible and not accidentally cropped."
-        case .exposure: return "No: important main-subject highlight and shadow detail is preserved."
         }
     }
 }
@@ -271,6 +286,69 @@ public struct DecisionVerdict {
         guard let position = scores.firstIndex(where: { $0.0 == index }) else { return nil }
         return (position + 1, scores.count, scores[position].1)
     }
+
+    /// Plain-language reasons for the card caption, derived only from answers
+    /// this verdict actually received. Positive chips explain a keeper;
+    /// warnings explain a drop or a named defect.
+    public func reasonChips(for index: Int) -> [ReasonChip] {
+        guard photos.indices.contains(index) else { return [] }
+        var chips: [ReasonChip] = []
+
+        if keepIndices.contains(index) {
+            let others = keepIndices.filter { $0 != index }
+            if let closest = others.max(by: {
+                redundancy(index, $0) < redundancy(index, $1)
+            }), redundancy(index, closest) < DecisionRubric.minimumRedundancy {
+                chips.append(ReasonChip(text: "Distinct from Photo \(closest + 1)", tone: .positive))
+            }
+        } else if let dropper = keepIndices
+            .filter({ redundancy(index, $0) >= DecisionRubric.minimumRedundancy })
+            .max(by: { redundancy(index, $0) < redundancy(index, $1) }) {
+            chips.append(ReasonChip(text: "Same moment as Photo \(dropper + 1)", tone: .warning))
+        }
+
+        let likely = photos[index].likelyDefects
+        for defect in likely.prefix(2) {
+            chips.append(ReasonChip(text: defect.defect.title, tone: .warning))
+        }
+        if likely.isEmpty, keepIndices.contains(index), !plan.defects.isEmpty {
+            chips.append(ReasonChip(text: "No likely defects", tone: .positive))
+        }
+
+        if keepIndices.contains(index) {
+            for (criterion, label) in Self.qualityAwards where isUniqueBest(criterion, at: index) {
+                chips.append(ReasonChip(text: label, tone: .positive))
+            }
+        }
+        return chips
+    }
+
+    private static let qualityAwards: [(RubricCriterion, String)] = [
+        (.focus, "Sharpest"),
+        (.exposure, "Best exposed"),
+        (.visibility, "Cleanest framing"),
+        (.moment, "Best moment")
+    ]
+
+    private func isUniqueBest(_ criterion: RubricCriterion, at index: Int) -> Bool {
+        guard criterion != .composition,
+              let score = photos[index].scores[criterion.rawValue]?.score,
+              score >= 1.5 else { return false }
+        let others = photos.indices.filter { $0 != index }.compactMap {
+            photos[$0].scores[criterion.rawValue]?.score
+        }
+        guard let bestOther = others.max() else { return true }
+        return score - bestOther > 0.05
+    }
+}
+
+public struct ReasonChip: Equatable, Identifiable {
+    public enum Tone: String { case positive, warning, neutral }
+
+    public let text: String
+    public let tone: Tone
+
+    public var id: String { "\(tone.rawValue)-\(text)" }
 }
 
 public enum DecisionError: LocalizedError {

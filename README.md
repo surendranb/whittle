@@ -88,8 +88,9 @@ Photos library ──PhotoKit──▶ visual grouping (Vision feature-prints)
                                         · 1 subjective composition score
                                           (display-only)
                                         · named-defect yes/no per photo:
-                                          blur, closed eyes, subject cut off,
-                                          exposure
+                                          motion blur, missed focus, blown
+                                          highlights, crushed shadows, subject
+                                          cropped, subject obstructed, closed eyes
                                         · pairwise redundancy (every pair)
                                         · pairwise distinctness + preference
                                           (every pair when the budget fits,
@@ -114,7 +115,7 @@ Photos library ──PhotoKit──▶ visual grouping (Vision feature-prints)
   score tie). Thresholds are experimental product defaults, not calibrated
   accuracy guarantees.
 - **Tiered question budget** — the Decisions API accepts up to 1,000
-  questions per request. Groups up to 23 photos get every question type for
+  questions per request. Groups up to 22 photos get every question type for
   every pair; larger groups keep all-pair redundancy, the technical scores and
   best-in-group, then fill the remaining budget in a fixed order (pairwise
   preference, named defects, distinctness, composition) so no request exceeds

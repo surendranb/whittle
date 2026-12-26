@@ -28,7 +28,7 @@ public enum DecisionExplainer {
             id: "scores",
             title: "Scores and named defects per photo",
             body: """
-                The model rates each photo from 0 to 2 on four technical criteria: \(RubricCriterion.technical.map(\.title).joined(separator: ", ")). 0 means a clear defect makes the photo difficult to use; 1 means a visible but moderate defect; 2 means no meaningful defect is visible. A photo's technical quality is the average of those four scores. It also rates \(RubricCriterion.composition.title.lowercased()) subjectively and answers named-defect yes/no questions per photo (blur, closed eyes, subject cut off, exposure) where the question budget allows. Composition is display-only and never affects the suggestion.
+                The model rates each photo from 0 to 2 on four technical criteria: \(RubricCriterion.technical.map(\.title).joined(separator: ", ")). 0 means a clear defect makes the photo difficult to use; 1 means a visible but moderate defect; 2 means no meaningful defect is visible. A photo's technical quality is the average of those four scores. It also rates \(RubricCriterion.composition.title.lowercased()) subjectively and answers named-defect yes/no questions per photo (motion blur, missed focus, blown highlights, crushed shadows, subject cropped, subject obstructed, closed eyes) where the question budget allows. Composition is display-only and never affects the suggestion.
                 """
         ),
         Section(
