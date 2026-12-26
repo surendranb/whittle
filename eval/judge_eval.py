@@ -30,8 +30,7 @@ AISTUDIO = "https://generativelanguage.googleapis.com/v1beta/decisions"
 MODEL = "gemini-decision-2"
 IMAGE_DIMENSION = 1600
 MAX_PHOTOS = 40
-MINIMUM_CONFIDENCE = 0.75
-MINIMUM_REDUNDANCY = 0.9
+MINIMUM_REDUNDANCY = 0.75
 
 CRITERIA = [
     ("focus", "Rate main-subject focus and freedom from accidental motion blur. "
@@ -146,9 +145,8 @@ def parse_verdict(response, count):
     ranked = sorted(range(count), key=lambda i: (-photos[i]["quality"], i))
     keep = []
     for index in ranked:
-        redundant = photos[index]["confidence"] >= MINIMUM_CONFIDENCE and any(
-            photos[kept]["confidence"] >= MINIMUM_CONFIDENCE
-            and redundancy[pair_key(index, kept)] >= MINIMUM_REDUNDANCY
+        redundant = any(
+            redundancy[pair_key(index, kept)] >= MINIMUM_REDUNDANCY
             for kept in keep)
         if not redundant:
             keep.append(index)
