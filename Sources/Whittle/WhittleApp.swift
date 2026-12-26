@@ -21,6 +21,9 @@ struct WhittleApp: App {
                 Button("Keyboard Shortcuts…") { model.showShortcuts = true }
                     .keyboardShortcut("/", modifiers: .command)
             }
+            CommandGroup(replacing: .help) {
+                Button("How Decisions Are Made") { model.showDecisionsGuide = true }
+            }
         }
     }
 }

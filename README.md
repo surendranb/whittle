@@ -121,6 +121,8 @@ Photos library ──PhotoKit──▶ visual grouping (Vision feature-prints)
   the limit.
 - The rubric is fixed. It does not prefer smiles, camera-facing poses, or any
   particular taste — only technical usability and distinct content.
+- **In the app**, *Help → How Decisions Are Made* (also linked from AI
+  settings) explains these steps with the live thresholds.
 
 ## Privacy
 
