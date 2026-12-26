@@ -3,10 +3,10 @@
 # dist/Whittle-<version>.sha256 after running scripts/release.sh.
 # Publish in a tap (e.g. OWNER/homebrew-whittle) or submit to homebrew/cask.
 cask "whittle" do
-  version "0.1.0"
-  sha256 "REPLACE_WITH_SHA256_OF_RELEASE_ZIP"
+  version "0.2.0"
+  sha256 "c519a96bd4320f28d62e56aecb53890748c7c4ad1fa05e47abf81efebb0a181d"
 
-  url "https://github.com/OWNER/whittle/releases/download/v#{version}/Whittle-#{version}.zip"
+  url "https://github.com/surendranb/whittle/releases/download/v#{version}/Whittle-#{version}.zip"
   name "Whittle"
   desc "Find visually similar photos and keep the best few"
   homepage "https://whittle.builditwithai.xyz"

@@ -42,11 +42,12 @@ Homebrew (once the cask is published):
 brew install --cask whittle
 ```
 
-Or download the latest `Whittle-<version>.zip` from
-[Releases](https://github.com/surendranb/whittle/releases), unzip it, and drag
-`Whittle.app` into Applications. Release builds are signed with a Developer ID,
-notarized by Apple, and stapled, so Gatekeeper opens them normally. You can
-verify a download before opening it:
+Or [**download the latest release**](https://github.com/surendranb/whittle/releases/latest)
+(`Whittle-0.2.0.zip`, universal Apple Silicon + Intel), unzip it, and drag
+`Whittle.app` into Applications. This release is ad-hoc signed and not yet
+notarized (no Developer ID certificate yet), so on first launch use
+right-click → **Open**, or allow it in System Settings → Privacy & Security →
+**Open Anyway**. You can verify a download before opening it:
 
 ```bash
 shasum -a 256 Whittle-<version>.zip   # compare with the .sha256 in the release

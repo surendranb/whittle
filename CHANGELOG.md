@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Added
 - Richer single-pass Decisions rubric: named-defect questions per photo
   (motion blur, missed focus, blown highlights, crushed shadows, subject
