@@ -56,6 +56,7 @@ struct ContentView: View {
         MainView()
         .frame(minWidth: 720, minHeight: 520)
         .sheet(isPresented: $model.showSettings) { AISettingsView() }
+        .sheet(isPresented: $model.showDecisionsGuide) { DecisionGuideView() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // The user may grant or revoke Photos access in System Settings while we run.
             model.refreshAuthStatus()
@@ -766,11 +767,16 @@ struct AISettingsView: View {
             Text("Scanning and manual review need no key. No app telemetry. The model never marks or deletes photos by itself.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack { Spacer(); Button("Done") { model.showSettings = false }.keyboardShortcut(.defaultAction) }
+            HStack {
+                Button("How decisions are made…") { model.showDecisionsGuide = true }
+                Spacer()
+                Button("Done") { model.showSettings = false }.keyboardShortcut(.defaultAction)
+            }
         }
         .padding(Layout.l)
         .frame(width: 500)
         .textSelection(.enabled)
+        .sheet(isPresented: $model.showDecisionsGuide) { DecisionGuideView() }
     }
 }
 
